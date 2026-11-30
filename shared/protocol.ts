@@ -40,6 +40,24 @@ export interface GraphEdge {
   kind: 'normal' | 'merge';
 }
 
+export interface CommitFileChange {
+  status: 'A' | 'M' | 'D' | 'R' | 'C' | 'T' | 'U' | '?';
+  path: string;
+  oldPath?: string;
+}
+
+export interface CommitDetails {
+  hash: string;
+  shortHash: string;
+  parents: string[];
+  subject: string;
+  body: string;
+  authorName: string;
+  authorEmail: string;
+  authorDate: string;
+  files: CommitFileChange[];
+}
+
 export interface PullRequestNode {
   id: string;
   number: number;
@@ -78,6 +96,7 @@ export type WebviewToHostMessage =
   | { type: 'pr:openExternal'; url: string };
 
 export type HostToWebviewMessage =
-  | { type: 'graph:data'; payload: GraphSnapshot }
+  | { type: 'graph:data'; payload: GraphSnapshot; append?: boolean }
+  | { type: 'commit:details'; payload: CommitDetails }
   | { type: 'graph:error'; message: string }
   | { type: 'graph:loading'; loading: boolean };
