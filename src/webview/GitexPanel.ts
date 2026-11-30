@@ -1,6 +1,8 @@
 import * as vscode from 'vscode';
 import * as crypto from 'node:crypto';
 import type { HostToWebviewMessage, WebviewToHostMessage } from '../../shared/protocol.js';
+import { GitService } from '../git/gitService.js';
+import { computeGraphLayout } from '../git/graphLayout.js';
 
 export class GitexPanel {
   public static currentPanel: GitexPanel | undefined;
@@ -8,7 +10,9 @@ export class GitexPanel {
 
   private readonly panel: vscode.WebviewPanel;
   private readonly extensionUri: vscode.Uri;
+  private readonly gitService = new GitService();
   private disposables: vscode.Disposable[] = [];
+  private currentRepoPath: string | null = null;
 
   public static createOrShow(extensionUri: vscode.Uri) {
     const column = vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.One;
@@ -39,7 +43,7 @@ export class GitexPanel {
 
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
     this.panel.webview.onDidReceiveMessage(
-      (message: WebviewToHostMessage) => this.handleMessage(message),
+      (message: WebviewToHostMessage) => void this.handleMessage(message),
       null,
       this.disposables,
     );
@@ -49,31 +53,82 @@ export class GitexPanel {
     void this.panel.webview.postMessage(message);
   }
 
-  private handleMessage(message: WebviewToHostMessage) {
+  private async handleMessage(message: WebviewToHostMessage) {
     switch (message.type) {
       case 'webview:ready':
-      case 'graph:refresh': {
-        const folder = vscode.workspace.workspaceFolders?.[0];
-        this.postMessage({
-          type: 'graph:data',
-          payload: {
-            repoName: folder?.name ?? 'No workspace open',
-            repoPath: folder?.uri.fsPath ?? '',
-            currentBranch: 'main',
-            commits: [],
-            edges: [],
-            pullRequests: [],
-            hasMore: false,
-          },
-        });
+      case 'graph:refresh':
+        await this.loadGraph(0);
         break;
-      }
+      case 'graph:loadMore':
+        await this.loadGraph(message.skip);
+        break;
+      case 'commit:select':
+        await this.loadCommitDetails(message.hash);
+        break;
       case 'pr:openExternal':
         void vscode.env.openExternal(vscode.Uri.parse(message.url));
         break;
-      case 'graph:loadMore':
-      case 'commit:select':
-        break;
+    }
+  }
+
+  private async loadGraph(skip: number) {
+    const folder = vscode.workspace.workspaceFolders?.[0];
+    if (!folder) {
+      this.postMessage({
+        type: 'graph:error',
+        message: 'No workspace folder is open. Open a Git repository to view its graph.',
+      });
+      return;
+    }
+
+    this.postMessage({ type: 'graph:loading', loading: true });
+
+    try {
+      const repoPath = await this.gitService.getRepoRoot(folder.uri.fsPath);
+      this.currentRepoPath = repoPath;
+
+      const [currentBranch, branches, tags, logResult] = await Promise.all([
+        this.gitService.getCurrentBranch(repoPath),
+        this.gitService.getBranches(repoPath),
+        this.gitService.getTags(repoPath),
+        this.gitService.getCommits(repoPath, 200, skip),
+      ]);
+
+      const withRefs = this.gitService.attachRefs(logResult.commits, branches, tags);
+      const { commits, edges } = computeGraphLayout(withRefs);
+
+      this.postMessage({
+        type: 'graph:data',
+        append: skip > 0,
+        payload: {
+          repoName: this.gitService.getRepoDisplayName(repoPath),
+          repoPath,
+          currentBranch,
+          commits,
+          edges,
+          pullRequests: [],
+          hasMore: logResult.hasMore,
+        },
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.postMessage({
+        type: 'graph:error',
+        message: `Failed to read Git repository: ${msg}`,
+      });
+    } finally {
+      this.postMessage({ type: 'graph:loading', loading: false });
+    }
+  }
+
+  private async loadCommitDetails(hash: string) {
+    if (!this.currentRepoPath) return;
+    try {
+      const details = await this.gitService.getCommitDetails(this.currentRepoPath, hash);
+      this.postMessage({ type: 'commit:details', payload: details });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      this.postMessage({ type: 'graph:error', message: `Failed to load commit details: ${msg}` });
     }
   }
 
