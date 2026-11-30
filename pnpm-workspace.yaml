@@ -1,0 +1,6 @@
+packages:
+  - '.'
+  - 'webview-ui'
+
+allowBuilds:
+  esbuild: true

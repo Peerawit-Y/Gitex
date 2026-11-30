@@ -1,0 +1,44 @@
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--vscode-font-family, system-ui, -apple-system, sans-serif);
+  font-size: var(--vscode-font-size, 13px);
+  color: var(--vscode-foreground, #cccccc);
+  background: var(--vscode-editor-background, #1e1e1e);
+}
+
+.gitex-root {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.gitex-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--vscode-panel-border, #333333);
+}
+
+.gitex-header h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.gitex-repo {
+  opacity: 0.75;
+}
+
+.gitex-main {
+  padding: 16px;
+}
+
+.gitex-error {
+  color: var(--vscode-errorForeground, #f48771);
+}

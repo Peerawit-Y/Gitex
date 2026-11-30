@@ -1,0 +1,38 @@
+{
+  "name": "gitex",
+  "displayName": "Gitex — Visual Git & PR Flow",
+  "description": "Visual Git graph and PR/MR flow overlay for VS Code (GitHub, GitLab, Bitbucket).",
+  "version": "0.0.1",
+  "publisher": "peerawit-y",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Visualization"
+  ],
+  "activationEvents": [],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "gitex.openGraph",
+        "title": "Gitex: Open Visual Git Graph"
+      }
+    ]
+  },
+  "scripts": {
+    "build:ext": "node esbuild.mjs",
+    "watch:ext": "node esbuild.mjs --watch",
+    "build:webview": "pnpm --dir webview-ui build",
+    "build": "pnpm run build:ext && pnpm run build:webview",
+    "typecheck": "tsc --noEmit && pnpm --dir webview-ui typecheck",
+    "install:all": "pnpm install && pnpm --dir webview-ui install"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/vscode": "^1.90.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}
