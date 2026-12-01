@@ -52,7 +52,10 @@ export class GitHubProvider implements GitPlatformProvider {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const res = await fetch(url, { headers });
+    const res = await fetch(url, {
+      headers,
+      signal: AbortSignal.timeout(5000),
+    });
 
     if (res.status === 401 || res.status === 403 || res.status === 404) {
       // Private repo without auth returns 404 on GitHub API

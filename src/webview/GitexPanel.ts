@@ -3,7 +3,6 @@ import * as crypto from 'node:crypto';
 import type {
   GitPlatform,
   HostToWebviewMessage,
-  PullRequestNode,
   WebviewToHostMessage,
 } from '../../shared/protocol.js';
 import { GitService } from '../git/gitService.js';
@@ -122,27 +121,10 @@ export class GitexPanel {
       const withRefs = this.gitService.attachRefs(logResult.commits, branches, tags);
       const { commits, edges } = computeGraphLayout(withRefs);
 
-      let platform: GitPlatform | null = null;
-      let authRequired = false;
-      let pullRequests: PullRequestNode[] = [];
+      const remoteInfo = remoteUrl ? parseRemoteUrl(remoteUrl) : null;
+      const platform: GitPlatform | null = remoteInfo?.platform ?? null;
 
-      if (remoteUrl && skip === 0) {
-        const remoteInfo = parseRemoteUrl(remoteUrl);
-        if (remoteInfo) {
-          platform = remoteInfo.platform;
-          const provider = this.providers.find((p) => p.canHandle(remoteInfo));
-          if (provider) {
-            try {
-              const prResult = await provider.fetchPullRequests(remoteInfo, interactiveAuth);
-              authRequired = prResult.authRequired;
-              pullRequests = correlatePullRequests(commits, prResult.pullRequests);
-            } catch {
-              // Keep local Git graph working even if remote PR fetch fails (e.g. offline)
-            }
-          }
-        }
-      }
-
+      // 1. Send local Git graph immediately so UI renders in milliseconds
       this.postMessage({
         type: 'graph:data',
         append: skip > 0,
@@ -151,13 +133,44 @@ export class GitexPanel {
           repoPath,
           currentBranch,
           platform,
-          authRequired,
+          authRequired: false,
           commits,
           edges,
-          pullRequests,
+          pullRequests: [],
           hasMore: logResult.hasMore,
         },
       });
+      this.postMessage({ type: 'graph:loading', loading: false });
+
+      // 2. Fetch remote PRs in the background and overlay when ready
+      if (remoteInfo && skip === 0) {
+        const provider = this.providers.find((p) => p.canHandle(remoteInfo));
+        if (provider) {
+          void provider
+            .fetchPullRequests(remoteInfo, interactiveAuth)
+            .then((prResult) => {
+              const pullRequests = correlatePullRequests(commits, prResult.pullRequests);
+              this.postMessage({
+                type: 'graph:data',
+                append: false,
+                payload: {
+                  repoName: this.gitService.getRepoDisplayName(repoPath),
+                  repoPath,
+                  currentBranch,
+                  platform,
+                  authRequired: prResult.authRequired,
+                  commits,
+                  edges,
+                  pullRequests,
+                  hasMore: logResult.hasMore,
+                },
+              });
+            })
+            .catch(() => {
+              // Keep local Git graph working even if remote PR fetch fails/times out
+            });
+        }
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       this.postMessage({
