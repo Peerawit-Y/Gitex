@@ -84,7 +84,7 @@ export interface GraphSnapshot {
   repoPath: string;
   currentBranch: string | null;
   platform: GitPlatform | null;
-  githubAuthRequired: boolean;
+  authRequired: boolean;
   commits: CommitNode[];
   edges: GraphEdge[];
   pullRequests: PullRequestNode[];
@@ -97,7 +97,7 @@ export type WebviewToHostMessage =
   | { type: 'graph:loadMore'; skip: number }
   | { type: 'commit:select'; hash: string }
   | { type: 'pr:openExternal'; url: string }
-  | { type: 'pr:connectGithub' };
+  | { type: 'pr:connectPlatform' };
 
 export type HostToWebviewMessage =
   | { type: 'graph:data'; payload: GraphSnapshot; append?: boolean }
