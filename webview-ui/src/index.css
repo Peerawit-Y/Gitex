@@ -433,3 +433,125 @@ body {
   font-size: 12px;
   margin: 0;
 }
+
+/* PR Flow Bar & Badges */
+.gitex-pr-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--vscode-panel-border, #333333);
+  background: rgba(56, 189, 248, 0.06);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.gitex-pr-bar-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  opacity: 0.75;
+  white-space: nowrap;
+}
+
+.gitex-pr-cards {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gitex-pr-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.gitex-pr-num {
+  font-weight: 700;
+}
+
+.gitex-pr-ext {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  opacity: 0.75;
+}
+
+.gitex-pr-ext:hover {
+  opacity: 1;
+}
+
+.gitex-pr-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  border: 1px solid transparent;
+}
+
+.gitex-pr-state-open {
+  background: rgba(52, 211, 153, 0.16);
+  border-color: rgba(52, 211, 153, 0.4);
+  color: #34d399;
+}
+
+.gitex-pr-state-draft {
+  background: rgba(148, 163, 184, 0.16);
+  border-color: rgba(148, 163, 184, 0.4);
+  color: #cbd5e1;
+}
+
+.gitex-pr-state-merged {
+  background: rgba(167, 139, 250, 0.2);
+  border-color: rgba(167, 139, 250, 0.45);
+  color: #c4b5fd;
+}
+
+.gitex-pr-state-closed {
+  background: rgba(248, 113, 113, 0.16);
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #f87171;
+}
+
+.gitex-pr-inspector-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gitex-pr-inspector-card {
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--vscode-panel-border, #3c3c3c);
+  background: rgba(0, 0, 0, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.gitex-pr-inspector-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gitex-pr-inspector-title {
+  font-weight: 600;
+  font-size: 12px;
+}
+
+.gitex-pr-inspector-flow {
+  font-size: 11px;
+  opacity: 0.9;
+}

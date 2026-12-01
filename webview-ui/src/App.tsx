@@ -4,9 +4,11 @@ import type {
   CommitNode,
   GraphSnapshot,
   HostToWebviewMessage,
+  PullRequestNode,
   WebviewToHostMessage,
 } from '../../shared/protocol';
 import { Toolbar } from './components/Toolbar';
+import { PrFlowBar } from './components/PrFlowBar';
 import { GraphCanvas } from './components/GraphCanvas';
 import { Inspector } from './components/Inspector';
 
@@ -26,6 +28,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [mergesOnly, setMergesOnly] = useState(false);
+  const [prsOnly, setPrsOnly] = useState(false);
   const [selectedHash, setSelectedHash] = useState<string | null>(null);
   const [detailsMap, setDetailsMap] = useState<Record<string, CommitDetails>>({});
 
@@ -40,6 +43,7 @@ export default function App() {
                 ...msg.payload,
                 commits: [...prev.commits, ...msg.payload.commits],
                 edges: [...prev.edges, ...msg.payload.edges],
+                pullRequests: prev.pullRequests,
               };
             }
             return msg.payload;
@@ -63,23 +67,44 @@ export default function App() {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  const prsByCommit = useMemo(() => {
+    const map = new Map<string, PullRequestNode[]>();
+    if (!snapshot) return map;
+    for (const pr of snapshot.pullRequests) {
+      if (!pr.linkedCommitHash) continue;
+      const list = map.get(pr.linkedCommitHash) ?? [];
+      list.push(pr);
+      map.set(pr.linkedCommitHash, list);
+    }
+    return map;
+  }, [snapshot]);
+
   const filteredCommits = useMemo(() => {
     if (!snapshot) return [];
     const q = search.trim().toLowerCase();
     return snapshot.commits.filter((c) => {
       if (mergesOnly && !c.isMerge) return false;
+      const linkedPrs = prsByCommit.get(c.hash) ?? [];
+      if (prsOnly && linkedPrs.length === 0) return false;
       if (!q) return true;
       const inRefs =
         c.refs.branches.some((b) => b.name.toLowerCase().includes(q)) ||
         c.refs.tags.some((t) => t.name.toLowerCase().includes(q));
+      const inPrs = linkedPrs.some(
+        (pr) =>
+          `#${pr.number}`.includes(q) ||
+          pr.title.toLowerCase().includes(q) ||
+          pr.sourceBranch.toLowerCase().includes(q),
+      );
       return (
         c.subject.toLowerCase().includes(q) ||
         c.authorName.toLowerCase().includes(q) ||
         c.hash.toLowerCase().startsWith(q) ||
-        inRefs
+        inRefs ||
+        inPrs
       );
     });
-  }, [snapshot, search, mergesOnly]);
+  }, [snapshot, search, mergesOnly, prsOnly, prsByCommit]);
 
   const selectedCommit = useMemo(
     () => snapshot?.commits.find((c) => c.hash === selectedHash) ?? null,
@@ -105,6 +130,14 @@ export default function App() {
     vscode?.postMessage({ type: 'graph:refresh' });
   };
 
+  const handleConnectGithub = () => {
+    vscode?.postMessage({ type: 'pr:connectGithub' });
+  };
+
+  const handleOpenExternal = (url: string) => {
+    vscode?.postMessage({ type: 'pr:openExternal', url });
+  };
+
   const handleLoadMore = () => {
     if (!snapshot) return;
     vscode?.postMessage({ type: 'graph:loadMore', skip: snapshot.commits.length });
@@ -116,13 +149,26 @@ export default function App() {
         repoName={snapshot?.repoName ?? 'Gitex'}
         currentBranch={snapshot?.currentBranch ?? null}
         commitCount={filteredCommits.length}
+        prCount={snapshot?.pullRequests.length ?? 0}
+        githubAuthRequired={Boolean(snapshot?.githubAuthRequired)}
+        onConnectGithub={handleConnectGithub}
         search={search}
         onSearchChange={setSearch}
         mergesOnly={mergesOnly}
         onMergesOnlyChange={setMergesOnly}
+        prsOnly={prsOnly}
+        onPrsOnlyChange={setPrsOnly}
         loading={loading}
         onRefresh={handleRefresh}
       />
+
+      {snapshot && snapshot.pullRequests.length > 0 && (
+        <PrFlowBar
+          pullRequests={snapshot.pullRequests}
+          onSelectCommitHash={handleJumpToCommit}
+          onOpenExternal={handleOpenExternal}
+        />
+      )}
 
       <div className="gitex-workspace">
         {error ? (
@@ -140,9 +186,10 @@ export default function App() {
           <GraphCanvas
             commits={filteredCommits}
             edges={snapshot?.edges ?? []}
+            prsByCommit={prsByCommit}
             selectedHash={selectedHash}
             onSelectCommit={handleSelectCommit}
-            hasMore={Boolean(snapshot?.hasMore) && !search && !mergesOnly}
+            hasMore={Boolean(snapshot?.hasMore) && !search && !mergesOnly && !prsOnly}
             onLoadMore={handleLoadMore}
           />
         )}
@@ -151,8 +198,10 @@ export default function App() {
           <Inspector
             commit={selectedCommit}
             details={detailsMap[selectedCommit.hash] ?? null}
+            linkedPrs={prsByCommit.get(selectedCommit.hash) ?? []}
             onClose={() => setSelectedHash(null)}
             onJumpToCommit={handleJumpToCommit}
+            onOpenExternal={handleOpenExternal}
           />
         )}
       </div>

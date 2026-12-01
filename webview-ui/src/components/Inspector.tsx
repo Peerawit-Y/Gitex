@@ -1,10 +1,12 @@
-import type { CommitDetails, CommitNode } from '../../../shared/protocol';
+import type { CommitDetails, CommitNode, PullRequestNode } from '../../../shared/protocol';
 
 interface InspectorProps {
   commit: CommitNode;
   details: CommitDetails | null;
+  linkedPrs: PullRequestNode[];
   onClose: () => void;
   onJumpToCommit: (hash: string) => void;
+  onOpenExternal: (url: string) => void;
 }
 
 const STATUS_LABEL: Record<string, string> = {
@@ -15,7 +17,14 @@ const STATUS_LABEL: Record<string, string> = {
   C: 'Copied',
 };
 
-export function Inspector({ commit, details, onClose, onJumpToCommit }: InspectorProps) {
+export function Inspector({
+  commit,
+  details,
+  linkedPrs,
+  onClose,
+  onJumpToCommit,
+  onOpenExternal,
+}: InspectorProps) {
   return (
     <aside className="gitex-inspector">
       <div className="gitex-inspector-header">
@@ -31,6 +40,35 @@ export function Inspector({ commit, details, onClose, onJumpToCommit }: Inspecto
       <div className="gitex-inspector-body">
         <h2 className="gitex-inspector-subject">{commit.subject}</h2>
         {details?.body && <pre className="gitex-commit-body">{details.body}</pre>}
+
+        {linkedPrs.length > 0 && (
+          <section className="gitex-section">
+            <h3>Pull Request{linkedPrs.length > 1 ? 's' : ''}</h3>
+            <div className="gitex-pr-inspector-list">
+              {linkedPrs.map((pr) => (
+                <div key={pr.id} className="gitex-pr-inspector-card">
+                  <div className="gitex-pr-inspector-top">
+                    <span className={`gitex-pr-badge gitex-pr-state-${pr.state}`}>
+                      #{pr.number} · {pr.state.toUpperCase()}
+                    </span>
+                    <button
+                      type="button"
+                      className="gitex-btn"
+                      onClick={() => onOpenExternal(pr.url)}
+                    >
+                      Open ↗
+                    </button>
+                  </div>
+                  <div className="gitex-pr-inspector-title">{pr.title}</div>
+                  <div className="gitex-pr-inspector-flow">
+                    <code>{pr.sourceBranch}</code> → <code>{pr.targetBranch}</code>
+                  </div>
+                  <div className="gitex-muted">by @{pr.author.name}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
 
         <section className="gitex-section">
           <h3>Metadata</h3>
@@ -51,7 +89,9 @@ export function Inspector({ commit, details, onClose, onJumpToCommit }: Inspecto
         </section>
 
         <section className="gitex-section">
-          <h3>Connections ({commit.parents.length} parent{commit.parents.length === 1 ? '' : 's'})</h3>
+          <h3>
+            Connections ({commit.parents.length} parent{commit.parents.length === 1 ? '' : 's'})
+          </h3>
           {commit.isMerge && (
             <p className="gitex-connection-hint">
               This is a <strong>Merge Commit</strong> combining {commit.parents.length} branch
