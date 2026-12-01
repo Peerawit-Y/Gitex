@@ -69,6 +69,7 @@ export interface PullRequestNode {
   targetBranch: string;
   headSha: string;
   mergeCommitSha?: string;
+  linkedCommitHash?: string;
   author: {
     name: string;
     avatarUrl?: string;
@@ -82,6 +83,8 @@ export interface GraphSnapshot {
   repoName: string;
   repoPath: string;
   currentBranch: string | null;
+  platform: GitPlatform | null;
+  githubAuthRequired: boolean;
   commits: CommitNode[];
   edges: GraphEdge[];
   pullRequests: PullRequestNode[];
@@ -93,7 +96,8 @@ export type WebviewToHostMessage =
   | { type: 'graph:refresh' }
   | { type: 'graph:loadMore'; skip: number }
   | { type: 'commit:select'; hash: string }
-  | { type: 'pr:openExternal'; url: string };
+  | { type: 'pr:openExternal'; url: string }
+  | { type: 'pr:connectGithub' };
 
 export type HostToWebviewMessage =
   | { type: 'graph:data'; payload: GraphSnapshot; append?: boolean }

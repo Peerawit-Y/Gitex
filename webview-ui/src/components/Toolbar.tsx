@@ -2,10 +2,15 @@ interface ToolbarProps {
   repoName: string;
   currentBranch: string | null;
   commitCount: number;
+  prCount: number;
+  githubAuthRequired: boolean;
+  onConnectGithub: () => void;
   search: string;
   onSearchChange: (value: string) => void;
   mergesOnly: boolean;
   onMergesOnlyChange: (value: boolean) => void;
+  prsOnly: boolean;
+  onPrsOnlyChange: (value: boolean) => void;
   loading: boolean;
   onRefresh: () => void;
 }
@@ -14,10 +19,15 @@ export function Toolbar({
   repoName,
   currentBranch,
   commitCount,
+  prCount,
+  githubAuthRequired,
+  onConnectGithub,
   search,
   onSearchChange,
   mergesOnly,
   onMergesOnlyChange,
+  prsOnly,
+  onPrsOnlyChange,
   loading,
   onRefresh,
 }: ToolbarProps) {
@@ -31,14 +41,26 @@ export function Toolbar({
             ⎇ {currentBranch}
           </span>
         )}
-        <span className="gitex-count">{commitCount} commits</span>
+        <span className="gitex-count">
+          {commitCount} commits{prCount > 0 ? ` · ${prCount} PRs` : ''}
+        </span>
       </div>
 
       <div className="gitex-toolbar-right">
+        {githubAuthRequired && (
+          <button
+            type="button"
+            className="gitex-btn gitex-btn-active"
+            onClick={onConnectGithub}
+            title="Sign in with GitHub to load Pull Requests for this private repository"
+          >
+            Connect GitHub
+          </button>
+        )}
         <input
           type="search"
           className="gitex-search"
-          placeholder="Search commit, branch, author..."
+          placeholder="Search commit, branch, PR..."
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
         />
@@ -48,7 +70,15 @@ export function Toolbar({
           onClick={() => onMergesOnlyChange(!mergesOnly)}
           title="Show only merge commits"
         >
-          Merges only
+          Merges
+        </button>
+        <button
+          type="button"
+          className={`gitex-btn ${prsOnly ? 'gitex-btn-active' : ''}`}
+          onClick={() => onPrsOnlyChange(!prsOnly)}
+          title="Show only commits linked to a Pull Request"
+        >
+          PRs
         </button>
         <button
           type="button"

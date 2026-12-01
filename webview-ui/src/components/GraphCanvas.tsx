@@ -1,4 +1,4 @@
-import type { CommitNode, GraphEdge } from '../../../shared/protocol';
+import type { CommitNode, GraphEdge, PullRequestNode } from '../../../shared/protocol';
 
 const LANE_COLORS = [
   '#38bdf8', // sky
@@ -35,6 +35,7 @@ function formatRelativeDate(iso: string): string {
 interface GraphCanvasProps {
   commits: CommitNode[];
   edges: GraphEdge[];
+  prsByCommit: Map<string, PullRequestNode[]>;
   selectedHash: string | null;
   onSelectCommit: (commit: CommitNode) => void;
   hasMore: boolean;
@@ -44,6 +45,7 @@ interface GraphCanvasProps {
 export function GraphCanvas({
   commits,
   edges,
+  prsByCommit,
   selectedHash,
   onSelectCommit,
   hasMore,
@@ -62,14 +64,12 @@ export function GraphCanvas({
   return (
     <div className="gitex-graph-scroll">
       <div className="gitex-graph-container" style={{ minHeight: totalHeight }}>
-        {/* SVG Edges & Nodes Layer */}
         <svg
           className="gitex-svg"
           width={graphWidth}
           height={totalHeight}
           style={{ width: graphWidth, height: totalHeight }}
         >
-          {/* Edges */}
           {edges.map((edge, i) => {
             const fromIdx = indexByHash.get(edge.fromHash);
             const toIdx = indexByHash.get(edge.toHash);
@@ -111,7 +111,6 @@ export function GraphCanvas({
             );
           })}
 
-          {/* Commit Nodes */}
           {commits.map((commit, idx) => {
             const cx = LEFT_PAD + commit.lane * LANE_WIDTH;
             const cy = idx * ROW_HEIGHT + ROW_HEIGHT / 2;
@@ -143,11 +142,11 @@ export function GraphCanvas({
           })}
         </svg>
 
-        {/* Commit Rows Layer */}
         <div className="gitex-rows">
           {commits.map((commit) => {
             const isSelected = commit.hash === selectedHash;
             const color = getLaneColor(commit.colorIndex);
+            const linkedPrs = prsByCommit.get(commit.hash) ?? [];
 
             return (
               <div
@@ -175,6 +174,15 @@ export function GraphCanvas({
                   {commit.refs.tags.map((t) => (
                     <span key={t.name} className="gitex-ref gitex-ref-tag">
                       🏷 {t.name}
+                    </span>
+                  ))}
+                  {linkedPrs.map((pr) => (
+                    <span
+                      key={pr.id}
+                      className={`gitex-pr-badge gitex-pr-state-${pr.state}`}
+                      title={`PR #${pr.number}: ${pr.sourceBranch} → ${pr.targetBranch} (${pr.state})`}
+                    >
+                      PR #{pr.number} · {pr.state.toUpperCase()}
                     </span>
                   ))}
                   {commit.isMerge && (
