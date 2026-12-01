@@ -1,10 +1,19 @@
+import type { GitPlatform } from '../../../shared/protocol';
+
+const PLATFORM_LABEL: Record<GitPlatform, string> = {
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  bitbucket: 'Bitbucket',
+};
+
 interface ToolbarProps {
   repoName: string;
   currentBranch: string | null;
   commitCount: number;
   prCount: number;
-  githubAuthRequired: boolean;
-  onConnectGithub: () => void;
+  platform: GitPlatform | null;
+  authRequired: boolean;
+  onConnectPlatform: () => void;
   search: string;
   onSearchChange: (value: string) => void;
   mergesOnly: boolean;
@@ -20,8 +29,9 @@ export function Toolbar({
   currentBranch,
   commitCount,
   prCount,
-  githubAuthRequired,
-  onConnectGithub,
+  platform,
+  authRequired,
+  onConnectPlatform,
   search,
   onSearchChange,
   mergesOnly,
@@ -47,14 +57,14 @@ export function Toolbar({
       </div>
 
       <div className="gitex-toolbar-right">
-        {githubAuthRequired && (
+        {authRequired && platform && (
           <button
             type="button"
             className="gitex-btn gitex-btn-active"
-            onClick={onConnectGithub}
-            title="Sign in with GitHub to load Pull Requests for this private repository"
+            onClick={onConnectPlatform}
+            title={`Connect ${PLATFORM_LABEL[platform]} to load Pull/Merge Requests`}
           >
-            Connect GitHub
+            Connect {PLATFORM_LABEL[platform]}
           </button>
         )}
         <input

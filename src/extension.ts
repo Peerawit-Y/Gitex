@@ -3,7 +3,7 @@ import { GitexPanel } from './webview/GitexPanel.js';
 
 export function activate(context: vscode.ExtensionContext) {
   const openGraphCmd = vscode.commands.registerCommand('gitex.openGraph', () => {
-    GitexPanel.createOrShow(context.extensionUri);
+    GitexPanel.createOrShow(context);
   });
 
   context.subscriptions.push(openGraphCmd);
