@@ -4,6 +4,10 @@
   "description": "Visual Git graph and PR/MR flow overlay for VS Code (GitHub, GitLab, Bitbucket).",
   "version": "0.0.1",
   "publisher": "peerawit-y",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Peerawit-Y/Gitex.git"
+  },
   "engines": {
     "vscode": "^1.90.0"
   },
@@ -18,6 +22,29 @@
       {
         "command": "gitex.openGraph",
         "title": "Gitex: Open Visual Git Graph"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "gitex-sidebar",
+          "title": "Gitex",
+          "icon": "media/gitex-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "gitex-sidebar": [
+        {
+          "id": "gitex.launcherView",
+          "name": "Visual Git & PR Flow"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "gitex.launcherView",
+        "contents": "Visualize your Git branches, merges, worktrees, and PR flows in a 2D Swimlane Map.\n\n[Open Visual Git Graph](command:gitex.openGraph)"
       }
     ]
   },
