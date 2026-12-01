@@ -202,17 +202,20 @@ export function SwimlaneMap({
             {/* SVG Connections Layer (Edges + Cross-Column Merge & PR Arrows) */}
             <svg className="swimlane-svg" width={totalWidth} height={totalHeight}>
               <defs>
-                <marker
-                  id="arrow-merge"
-                  viewBox="0 0 10 10"
-                  refX="8"
-                  refY="5"
-                  markerWidth="6"
-                  markerHeight="6"
-                  orient="auto-start-reverse"
-                >
-                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
-                </marker>
+                {columns.map((col) => (
+                  <marker
+                    key={`arrow-${col.lane}`}
+                    id={`arrow-lane-${col.lane}`}
+                    viewBox="0 0 10 10"
+                    refX="8"
+                    refY="5"
+                    markerWidth="6"
+                    markerHeight="6"
+                    orient="auto-start-reverse"
+                  >
+                    <path d="M 0 1 L 10 5 L 0 9 z" fill={col.color} />
+                  </marker>
+                ))}
                 <marker
                   id="arrow-pr"
                   viewBox="0 0 10 10"
@@ -317,22 +320,31 @@ export function SwimlaneMap({
                 }
 
                 // Cross-column smooth Bezier curve (Fork or Merge!)
+                // Use the side-branch's own lane color so Fork + Commit + Merge share one consistent color
                 const isMergeEdge = edge.kind === 'merge';
-                const startY = y1;
-                const endY = y2;
-                const midY = (startY + endY) / 2;
-                const d = `M ${x2} ${endY} C ${x2} ${midY}, ${x1} ${midY}, ${x1} ${startY}`;
+                const branchLane = Math.max(edge.fromLane, edge.toLane);
+                const branchColor = columns[branchLane]?.color ?? '#a78bfa';
+
+                const goingRight = x2 > x1;
+                const startX = goingRight ? x2 - CARD_WIDTH / 2 : x2 + CARD_WIDTH / 2;
+                const endX = goingRight ? x1 + CARD_WIDTH / 2 : x1 - CARD_WIDTH / 2;
+                const startY = y2;
+                const endY = y1;
+                const midX = (startX + endX) / 2;
+                const d = `M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${endY}, ${endX} ${endY}`;
 
                 return (
                   <path
                     key={`${edge.fromHash}-${edge.toHash}-${i}`}
                     d={d}
                     fill="none"
-                    stroke={isMergeEdge ? '#a78bfa' : colColor}
-                    strokeWidth={edgeInTrace && isTracing ? 3.2 : isMergeEdge ? 2.6 : 2}
+                    stroke={branchColor}
+                    strokeWidth={edgeInTrace && isTracing ? 3 : 2.2}
                     strokeDasharray={isMergeEdge ? '5 3' : undefined}
-                    strokeOpacity={edgeInTrace ? 0.95 : 0.12}
-                    markerEnd={isMergeEdge && edgeInTrace ? 'url(#arrow-merge)' : undefined}
+                    strokeOpacity={edgeInTrace ? 0.92 : 0.12}
+                    markerEnd={
+                      isMergeEdge && edgeInTrace ? `url(#arrow-lane-${branchLane})` : undefined
+                    }
                   />
                 );
               })}
@@ -381,11 +393,28 @@ export function SwimlaneMap({
                   </div>
                   <div className="lane-card-footer">
                     <span className="lane-card-author">{commit.authorName}</span>
-                    {commit.refs.branches.slice(0, 1).map((b) => (
-                      <span key={b.name} className="lane-card-ref" title={b.name}>
-                        {b.name}
-                      </span>
-                    ))}
+                    <div className="lane-card-refs">
+                      {commit.refs.branches.slice(0, 2).map((b) => (
+                        <span
+                          key={`${b.isRemote ? 'r' : 'l'}:${b.name}`}
+                          className={`lane-ref-pill ${
+                            b.isCurrent
+                              ? 'lane-ref-head'
+                              : b.isRemote
+                                ? 'lane-ref-remote'
+                                : 'lane-ref-local'
+                          }`}
+                          title={b.name}
+                        >
+                          {b.isCurrent ? `◎ ${b.name}` : b.isRemote ? `☁ ${b.name}` : `⎇ ${b.name}`}
+                        </span>
+                      ))}
+                      {commit.refs.tags.slice(0, 1).map((t) => (
+                        <span key={t.name} className="lane-ref-pill lane-ref-tag" title={t.name}>
+                          🏷 {t.name}
+                        </span>
+                      ))}
+                    </div>
                   </div>
                 </div>
               );

@@ -1137,8 +1137,8 @@ body {
 }
 
 .lane-card-merge {
-  background: rgba(167, 139, 250, 0.1);
-  border-color: rgba(167, 139, 250, 0.45);
+  background: #272235;
+  border-color: rgba(167, 139, 250, 0.5);
 }
 
 .lane-card-selected {
@@ -1269,4 +1269,42 @@ body {
 
 .gitex-file-clickable:hover {
   background: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+}
+
+.lane-card-refs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.lane-ref-pill {
+  max-width: 112px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.lane-ref-head {
+  background: #0284c7;
+  color: #ffffff;
+}
+
+.lane-ref-remote {
+  background: #7c3aed;
+  color: #ffffff;
+}
+
+.lane-ref-local {
+  background: rgba(148, 163, 184, 0.25);
+  color: #e2e8f0;
+}
+
+.lane-ref-tag {
+  background: rgba(250, 204, 21, 0.22);
+  color: #fde047;
 }
