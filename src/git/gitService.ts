@@ -47,6 +47,15 @@ export class GitService {
     }
   }
 
+  async getRemoteUrl(repoPath: string): Promise<string | null> {
+    try {
+      const out = await runGit(repoPath, ['remote', 'get-url', 'origin']);
+      return out.trim() || null;
+    } catch {
+      return null;
+    }
+  }
+
   async getBranches(repoPath: string): Promise<BranchRef[]> {
     const format = [
       '%(refname:short)',

@@ -1,8 +1,17 @@
 import * as vscode from 'vscode';
 import * as crypto from 'node:crypto';
-import type { HostToWebviewMessage, WebviewToHostMessage } from '../../shared/protocol.js';
+import type {
+  GitPlatform,
+  HostToWebviewMessage,
+  PullRequestNode,
+  WebviewToHostMessage,
+} from '../../shared/protocol.js';
 import { GitService } from '../git/gitService.js';
 import { computeGraphLayout } from '../git/graphLayout.js';
+import { parseRemoteUrl } from '../platforms/detector.js';
+import { GitHubProvider } from '../platforms/githubProvider.js';
+import type { GitPlatformProvider } from '../platforms/types.js';
+import { correlatePullRequests } from '../core/correlator.js';
 
 export class GitexPanel {
   public static currentPanel: GitexPanel | undefined;
@@ -11,6 +20,7 @@ export class GitexPanel {
   private readonly panel: vscode.WebviewPanel;
   private readonly extensionUri: vscode.Uri;
   private readonly gitService = new GitService();
+  private readonly providers: GitPlatformProvider[] = [new GitHubProvider()];
   private disposables: vscode.Disposable[] = [];
   private currentRepoPath: string | null = null;
 
@@ -57,10 +67,13 @@ export class GitexPanel {
     switch (message.type) {
       case 'webview:ready':
       case 'graph:refresh':
-        await this.loadGraph(0);
+        await this.loadGraph(0, false);
+        break;
+      case 'pr:connectGithub':
+        await this.loadGraph(0, true);
         break;
       case 'graph:loadMore':
-        await this.loadGraph(message.skip);
+        await this.loadGraph(message.skip, false);
         break;
       case 'commit:select':
         await this.loadCommitDetails(message.hash);
@@ -71,7 +84,7 @@ export class GitexPanel {
     }
   }
 
-  private async loadGraph(skip: number) {
+  private async loadGraph(skip: number, interactiveAuth: boolean) {
     const folder = vscode.workspace.workspaceFolders?.[0];
     if (!folder) {
       this.postMessage({
@@ -87,8 +100,9 @@ export class GitexPanel {
       const repoPath = await this.gitService.getRepoRoot(folder.uri.fsPath);
       this.currentRepoPath = repoPath;
 
-      const [currentBranch, branches, tags, logResult] = await Promise.all([
+      const [currentBranch, remoteUrl, branches, tags, logResult] = await Promise.all([
         this.gitService.getCurrentBranch(repoPath),
+        this.gitService.getRemoteUrl(repoPath),
         this.gitService.getBranches(repoPath),
         this.gitService.getTags(repoPath),
         this.gitService.getCommits(repoPath, 200, skip),
@@ -97,6 +111,27 @@ export class GitexPanel {
       const withRefs = this.gitService.attachRefs(logResult.commits, branches, tags);
       const { commits, edges } = computeGraphLayout(withRefs);
 
+      let platform: GitPlatform | null = null;
+      let githubAuthRequired = false;
+      let pullRequests: PullRequestNode[] = [];
+
+      if (remoteUrl && skip === 0) {
+        const remoteInfo = parseRemoteUrl(remoteUrl);
+        if (remoteInfo) {
+          platform = remoteInfo.platform;
+          const provider = this.providers.find((p) => p.canHandle(remoteInfo));
+          if (provider) {
+            try {
+              const prResult = await provider.fetchPullRequests(remoteInfo, interactiveAuth);
+              githubAuthRequired = prResult.authRequired;
+              pullRequests = correlatePullRequests(commits, prResult.pullRequests);
+            } catch {
+              // Keep local Git graph working even if remote PR fetch fails (e.g. offline)
+            }
+          }
+        }
+      }
+
       this.postMessage({
         type: 'graph:data',
         append: skip > 0,
@@ -104,9 +139,11 @@ export class GitexPanel {
           repoName: this.gitService.getRepoDisplayName(repoPath),
           repoPath,
           currentBranch,
+          platform,
+          githubAuthRequired,
           commits,
           edges,
-          pullRequests: [],
+          pullRequests,
           hasMore: logResult.hasMore,
         },
       });
