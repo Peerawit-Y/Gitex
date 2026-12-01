@@ -130,8 +130,8 @@ export default function App() {
     vscode?.postMessage({ type: 'graph:refresh' });
   };
 
-  const handleConnectGithub = () => {
-    vscode?.postMessage({ type: 'pr:connectGithub' });
+  const handleConnectPlatform = () => {
+    vscode?.postMessage({ type: 'pr:connectPlatform' });
   };
 
   const handleOpenExternal = (url: string) => {
@@ -150,8 +150,9 @@ export default function App() {
         currentBranch={snapshot?.currentBranch ?? null}
         commitCount={filteredCommits.length}
         prCount={snapshot?.pullRequests.length ?? 0}
-        githubAuthRequired={Boolean(snapshot?.githubAuthRequired)}
-        onConnectGithub={handleConnectGithub}
+        platform={snapshot?.platform ?? null}
+        authRequired={Boolean(snapshot?.authRequired)}
+        onConnectPlatform={handleConnectPlatform}
         search={search}
         onSearchChange={setSearch}
         mergesOnly={mergesOnly}

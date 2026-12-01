@@ -10,7 +10,10 @@ import { GitService } from '../git/gitService.js';
 import { computeGraphLayout } from '../git/graphLayout.js';
 import { parseRemoteUrl } from '../platforms/detector.js';
 import { GitHubProvider } from '../platforms/githubProvider.js';
+import { GitLabProvider } from '../platforms/gitlabProvider.js';
+import { BitbucketProvider } from '../platforms/bitbucketProvider.js';
 import type { GitPlatformProvider } from '../platforms/types.js';
+import { AuthService } from '../core/authService.js';
 import { correlatePullRequests } from '../core/correlator.js';
 
 export class GitexPanel {
@@ -20,11 +23,11 @@ export class GitexPanel {
   private readonly panel: vscode.WebviewPanel;
   private readonly extensionUri: vscode.Uri;
   private readonly gitService = new GitService();
-  private readonly providers: GitPlatformProvider[] = [new GitHubProvider()];
+  private readonly providers: GitPlatformProvider[];
   private disposables: vscode.Disposable[] = [];
   private currentRepoPath: string | null = null;
 
-  public static createOrShow(extensionUri: vscode.Uri) {
+  public static createOrShow(context: vscode.ExtensionContext) {
     const column = vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.One;
 
     if (GitexPanel.currentPanel) {
@@ -39,16 +42,24 @@ export class GitexPanel {
       {
         enableScripts: true,
         retainContextWhenHidden: true,
-        localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'dist', 'webview')],
+        localResourceRoots: [vscode.Uri.joinPath(context.extensionUri, 'dist', 'webview')],
       },
     );
 
-    GitexPanel.currentPanel = new GitexPanel(panel, extensionUri);
+    GitexPanel.currentPanel = new GitexPanel(panel, context);
   }
 
-  private constructor(panel: vscode.WebviewPanel, extensionUri: vscode.Uri) {
+  private constructor(panel: vscode.WebviewPanel, context: vscode.ExtensionContext) {
     this.panel = panel;
-    this.extensionUri = extensionUri;
+    this.extensionUri = context.extensionUri;
+
+    const authService = new AuthService(context.secrets);
+    this.providers = [
+      new GitHubProvider(),
+      new GitLabProvider(authService),
+      new BitbucketProvider(authService),
+    ];
+
     this.panel.webview.html = this.getHtmlForWebview(this.panel.webview);
 
     this.panel.onDidDispose(() => this.dispose(), null, this.disposables);
@@ -69,7 +80,7 @@ export class GitexPanel {
       case 'graph:refresh':
         await this.loadGraph(0, false);
         break;
-      case 'pr:connectGithub':
+      case 'pr:connectPlatform':
         await this.loadGraph(0, true);
         break;
       case 'graph:loadMore':
@@ -112,7 +123,7 @@ export class GitexPanel {
       const { commits, edges } = computeGraphLayout(withRefs);
 
       let platform: GitPlatform | null = null;
-      let githubAuthRequired = false;
+      let authRequired = false;
       let pullRequests: PullRequestNode[] = [];
 
       if (remoteUrl && skip === 0) {
@@ -123,7 +134,7 @@ export class GitexPanel {
           if (provider) {
             try {
               const prResult = await provider.fetchPullRequests(remoteInfo, interactiveAuth);
-              githubAuthRequired = prResult.authRequired;
+              authRequired = prResult.authRequired;
               pullRequests = correlatePullRequests(commits, prResult.pullRequests);
             } catch {
               // Keep local Git graph working even if remote PR fetch fails (e.g. offline)
@@ -140,7 +151,7 @@ export class GitexPanel {
           repoPath,
           currentBranch,
           platform,
-          githubAuthRequired,
+          authRequired,
           commits,
           edges,
           pullRequests,
