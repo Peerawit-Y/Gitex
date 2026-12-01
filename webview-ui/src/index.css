@@ -555,3 +555,326 @@ body {
   font-size: 11px;
   opacity: 0.9;
 }
+
+/* =========================================================
+   Flow Map + Story Cards UI
+   ========================================================= */
+.flow-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 24px 36px;
+}
+
+.flow-header-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--vscode-sideBar-background, #252526);
+  border: 1px solid var(--vscode-panel-border, #333333);
+}
+
+.flow-trunk-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.flow-trunk-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.2);
+}
+
+.flow-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.legend-open {
+  color: #34d399;
+}
+
+.legend-merge {
+  color: #c4b5fd;
+}
+
+.legend-trunk {
+  color: #38bdf8;
+}
+
+.flow-timeline {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-left: 4px;
+}
+
+.flow-rail {
+  position: absolute;
+  top: 12px;
+  bottom: 12px;
+  left: 15px;
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #38bdf8 0%, rgba(56, 189, 248, 0.25) 100%);
+}
+
+.flow-step {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.flow-node-col {
+  width: 24px;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+  z-index: 2;
+}
+
+.flow-node {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--vscode-editor-background, #1e1e1e);
+  border: 3px solid #38bdf8;
+}
+
+.flow-node-open {
+  border-color: #34d399;
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.2);
+}
+
+.flow-node-merge {
+  border-color: #a78bfa;
+  background: #a78bfa;
+  box-shadow: 0 0 0 4px rgba(167, 139, 250, 0.22);
+}
+
+.flow-node-selected {
+  box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.35);
+}
+
+.flow-connector {
+  position: relative;
+  width: 132px;
+  height: 2px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.flow-connector-solid {
+  background: rgba(167, 139, 250, 0.6);
+}
+
+.flow-connector-dashed {
+  border-top: 2px dashed rgba(52, 211, 153, 0.75);
+  height: 0;
+}
+
+.flow-arrow-label {
+  position: relative;
+  top: -11px;
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--vscode-editor-background, #1e1e1e);
+  opacity: 0.85;
+  white-space: nowrap;
+}
+
+/* Story Cards */
+.story-card {
+  flex: 1;
+  max-width: 720px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--vscode-panel-border, #3c3c3c);
+  background: var(--vscode-sideBar-background, #252526);
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.story-card:hover {
+  border-color: rgba(167, 139, 250, 0.7);
+  transform: translateY(-1px);
+}
+
+.story-card-open {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.06);
+}
+
+.story-card-merge {
+  border-left: 3px solid #a78bfa;
+}
+
+.story-card-selected {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5);
+}
+
+.story-card-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.story-branch-pill {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(167, 139, 250, 0.16);
+  color: #ddd6fe;
+}
+
+.story-status-merged {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(167, 139, 250, 0.22);
+  color: #c4b5fd;
+}
+
+.story-route {
+  font-size: 11px;
+  opacity: 0.9;
+}
+
+.story-spacer {
+  flex: 1;
+}
+
+.story-expand-btn {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--vscode-panel-border, #3c3c3c);
+  background: transparent;
+  color: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.story-expand-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.story-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+
+.story-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11px;
+  opacity: 0.72;
+}
+
+.story-subcommits {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--vscode-panel-border, #3c3c3c);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.story-subcommit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.story-subcommit:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.story-subcommit-selected {
+  background: rgba(56, 189, 248, 0.18);
+}
+
+.story-subdot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #a78bfa;
+  flex-shrink: 0;
+}
+
+.story-subsubject {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Direct Trunk Commit Card */
+.trunk-card {
+  flex: 1;
+  max-width: 852px;
+  margin-left: 14px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--vscode-panel-border, #2e2e2e);
+  background: rgba(56, 189, 248, 0.04);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.trunk-card:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.trunk-card-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.trunk-subject {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12.5px;
+}
+
+.trunk-card-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  opacity: 0.72;
+  flex-shrink: 0;
+}

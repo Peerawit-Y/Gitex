@@ -8,9 +8,9 @@ import type {
   WebviewToHostMessage,
 } from '../../shared/protocol';
 import { Toolbar } from './components/Toolbar';
-import { PrFlowBar } from './components/PrFlowBar';
-import { GraphCanvas } from './components/GraphCanvas';
+import { FlowMap } from './components/FlowMap';
 import { Inspector } from './components/Inspector';
+import { buildFlowStories } from './utils/storyBuilder';
 
 declare global {
   interface Window {
@@ -79,32 +79,44 @@ export default function App() {
     return map;
   }, [snapshot]);
 
-  const filteredCommits = useMemo(() => {
+  const stories = useMemo(() => {
     if (!snapshot) return [];
+    const all = buildFlowStories(
+      snapshot.commits,
+      snapshot.pullRequests,
+      snapshot.currentBranch,
+    );
     const q = search.trim().toLowerCase();
-    return snapshot.commits.filter((c) => {
-      if (mergesOnly && !c.isMerge) return false;
-      const linkedPrs = prsByCommit.get(c.hash) ?? [];
-      if (prsOnly && linkedPrs.length === 0) return false;
+
+    return all.filter((item) => {
+      if (mergesOnly && item.kind !== 'merge-story') return false;
+      if (prsOnly) {
+        if (item.kind === 'trunk-commit' && item.linkedPrs.length === 0) return false;
+        if (item.kind === 'merge-story' && item.linkedPrs.length === 0) return false;
+      }
       if (!q) return true;
-      const inRefs =
-        c.refs.branches.some((b) => b.name.toLowerCase().includes(q)) ||
-        c.refs.tags.some((t) => t.name.toLowerCase().includes(q));
-      const inPrs = linkedPrs.some(
-        (pr) =>
-          `#${pr.number}`.includes(q) ||
-          pr.title.toLowerCase().includes(q) ||
-          pr.sourceBranch.toLowerCase().includes(q),
-      );
+
+      if (item.kind === 'open-pr') {
+        return (
+          item.pr.title.toLowerCase().includes(q) ||
+          item.pr.sourceBranch.toLowerCase().includes(q) ||
+          `#${item.pr.number}`.includes(q)
+        );
+      }
+      if (item.kind === 'merge-story') {
+        return (
+          item.branchLabel.toLowerCase().includes(q) ||
+          item.mergeCommit.subject.toLowerCase().includes(q) ||
+          item.branchCommits.some((c) => c.subject.toLowerCase().includes(q))
+        );
+      }
       return (
-        c.subject.toLowerCase().includes(q) ||
-        c.authorName.toLowerCase().includes(q) ||
-        c.hash.toLowerCase().startsWith(q) ||
-        inRefs ||
-        inPrs
+        item.commit.subject.toLowerCase().includes(q) ||
+        item.commit.authorName.toLowerCase().includes(q) ||
+        item.commit.hash.toLowerCase().startsWith(q)
       );
     });
-  }, [snapshot, search, mergesOnly, prsOnly, prsByCommit]);
+  }, [snapshot, search, mergesOnly, prsOnly]);
 
   const selectedCommit = useMemo(
     () => snapshot?.commits.find((c) => c.hash === selectedHash) ?? null,
@@ -120,9 +132,7 @@ export default function App() {
 
   const handleJumpToCommit = (hash: string) => {
     const target = snapshot?.commits.find((c) => c.hash === hash);
-    if (target) {
-      handleSelectCommit(target);
-    }
+    if (target) handleSelectCommit(target);
   };
 
   const handleRefresh = () => {
@@ -148,7 +158,7 @@ export default function App() {
       <Toolbar
         repoName={snapshot?.repoName ?? 'Gitex'}
         currentBranch={snapshot?.currentBranch ?? null}
-        commitCount={filteredCommits.length}
+        commitCount={snapshot?.commits.length ?? 0}
         prCount={snapshot?.pullRequests.length ?? 0}
         platform={snapshot?.platform ?? null}
         authRequired={Boolean(snapshot?.authRequired)}
@@ -163,14 +173,6 @@ export default function App() {
         onRefresh={handleRefresh}
       />
 
-      {snapshot && snapshot.pullRequests.length > 0 && (
-        <PrFlowBar
-          pullRequests={snapshot.pullRequests}
-          onSelectCommitHash={handleJumpToCommit}
-          onOpenExternal={handleOpenExternal}
-        />
-      )}
-
       <div className="gitex-workspace">
         {error ? (
           <div className="gitex-state">
@@ -180,16 +182,16 @@ export default function App() {
             </button>
           </div>
         ) : !snapshot && loading ? (
-          <div className="gitex-state">Loading Git graph...</div>
-        ) : filteredCommits.length === 0 ? (
-          <div className="gitex-state">No matching commits found.</div>
+          <div className="gitex-state">Loading Git Flow Map...</div>
+        ) : stories.length === 0 ? (
+          <div className="gitex-state">No matching flows found.</div>
         ) : (
-          <GraphCanvas
-            commits={filteredCommits}
-            edges={snapshot?.edges ?? []}
-            prsByCommit={prsByCommit}
+          <FlowMap
+            stories={stories}
+            trunkName={snapshot?.currentBranch ?? 'main'}
             selectedHash={selectedHash}
             onSelectCommit={handleSelectCommit}
+            onOpenExternal={handleOpenExternal}
             hasMore={Boolean(snapshot?.hasMore) && !search && !mergesOnly && !prsOnly}
             onLoadMore={handleLoadMore}
           />
