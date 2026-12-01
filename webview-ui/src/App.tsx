@@ -10,7 +10,7 @@ import type {
 import { Toolbar } from './components/Toolbar';
 import { FlowMap } from './components/FlowMap';
 import { Inspector } from './components/Inspector';
-import { buildFlowStories } from './utils/storyBuilder';
+import { buildFlowStories, extractBranchFlows } from './utils/storyBuilder';
 
 declare global {
   interface Window {
@@ -79,16 +79,17 @@ export default function App() {
     return map;
   }, [snapshot]);
 
-  const stories = useMemo(() => {
+  const allStories = useMemo(() => {
     if (!snapshot) return [];
-    const all = buildFlowStories(
-      snapshot.commits,
-      snapshot.pullRequests,
-      snapshot.currentBranch,
-    );
+    return buildFlowStories(snapshot.commits, snapshot.pullRequests, snapshot.currentBranch);
+  }, [snapshot]);
+
+  const branchFlows = useMemo(() => extractBranchFlows(allStories), [allStories]);
+
+  const stories = useMemo(() => {
     const q = search.trim().toLowerCase();
 
-    return all.filter((item) => {
+    return allStories.filter((item) => {
       if (mergesOnly && item.kind !== 'merge-story') return false;
       if (prsOnly) {
         if (item.kind === 'trunk-commit' && item.linkedPrs.length === 0) return false;
@@ -100,12 +101,14 @@ export default function App() {
         return (
           item.pr.title.toLowerCase().includes(q) ||
           item.pr.sourceBranch.toLowerCase().includes(q) ||
+          item.pr.targetBranch.toLowerCase().includes(q) ||
           `#${item.pr.number}`.includes(q)
         );
       }
       if (item.kind === 'merge-story') {
         return (
           item.branchLabel.toLowerCase().includes(q) ||
+          item.targetLabel.toLowerCase().includes(q) ||
           item.mergeCommit.subject.toLowerCase().includes(q) ||
           item.branchCommits.some((c) => c.subject.toLowerCase().includes(q))
         );
@@ -116,7 +119,7 @@ export default function App() {
         item.commit.hash.toLowerCase().startsWith(q)
       );
     });
-  }, [snapshot, search, mergesOnly, prsOnly]);
+  }, [allStories, search, mergesOnly, prsOnly]);
 
   const selectedCommit = useMemo(
     () => snapshot?.commits.find((c) => c.hash === selectedHash) ?? null,
@@ -188,9 +191,11 @@ export default function App() {
         ) : (
           <FlowMap
             stories={stories}
+            branchFlows={branchFlows}
             trunkName={snapshot?.currentBranch ?? 'main'}
             selectedHash={selectedHash}
             onSelectCommit={handleSelectCommit}
+            onSelectBranch={(branch) => setSearch((prev) => (prev === branch ? '' : branch))}
             onOpenExternal={handleOpenExternal}
             hasMore={Boolean(snapshot?.hasMore) && !search && !mergesOnly && !prsOnly}
             onLoadMore={handleLoadMore}

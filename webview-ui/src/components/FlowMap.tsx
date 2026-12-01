@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import type { CommitNode } from '../../../shared/protocol';
-import type { StoryItem } from '../utils/storyBuilder';
+import type { BranchFlowEdge, StoryItem } from '../utils/storyBuilder';
+import { BranchOverviewMap } from './BranchOverviewMap';
 
 interface FlowMapProps {
   stories: StoryItem[];
+  branchFlows: BranchFlowEdge[];
   trunkName: string;
   selectedHash: string | null;
   onSelectCommit: (commit: CommitNode) => void;
+  onSelectBranch: (branchName: string) => void;
   onOpenExternal: (url: string) => void;
   hasMore: boolean;
   onLoadMore: () => void;
@@ -27,9 +30,11 @@ function formatRelativeDate(iso: string): string {
 
 export function FlowMap({
   stories,
+  branchFlows,
   trunkName,
   selectedHash,
   onSelectCommit,
+  onSelectBranch,
   onOpenExternal,
   hasMore,
   onLoadMore,
@@ -42,6 +47,12 @@ export function FlowMap({
 
   return (
     <div className="flow-scroll">
+      <BranchOverviewMap
+        flows={branchFlows}
+        currentBranch={trunkName}
+        onSelectBranch={onSelectBranch}
+      />
+
       <div className="flow-header-strip">
         <div className="flow-trunk-badge">
           <span className="flow-trunk-dot" />

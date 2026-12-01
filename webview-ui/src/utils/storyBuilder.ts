@@ -57,6 +57,66 @@ function inferBranchName(
   return `branch-${mergeCommit.shortHash}`;
 }
 
+function inferTargetBranch(
+  mergeCommit: CommitNode,
+  linkedPrs: PullRequestNode[],
+  fallback: string,
+): string {
+  if (linkedPrs[0]?.targetBranch) {
+    return linkedPrs[0].targetBranch;
+  }
+
+  // "Merge branch 'dev' into main" / "merge: integrate feat/x into main"
+  const intoMatch = mergeCommit.subject.match(/\binto\s+['"]?([^\s'"]+)['"]?/i);
+  if (intoMatch) return intoMatch[1];
+
+  // If the merge commit itself has a local branch ref, prefer it
+  const localRef = mergeCommit.refs.branches.find((b) => !b.isRemote);
+  if (localRef) return localRef.name;
+
+  return fallback;
+}
+
+export interface BranchFlowEdge {
+  source: string;
+  target: string;
+  mergeCount: number;
+  openPrCount: number;
+}
+
+export function extractBranchFlows(stories: StoryItem[]): BranchFlowEdge[] {
+  const map = new Map<string, BranchFlowEdge>();
+
+  for (const item of stories) {
+    if (item.kind === 'open-pr') {
+      const key = `${item.pr.sourceBranch}→${item.pr.targetBranch}`;
+      const existing = map.get(key) ?? {
+        source: item.pr.sourceBranch,
+        target: item.pr.targetBranch,
+        mergeCount: 0,
+        openPrCount: 0,
+      };
+      existing.openPrCount += 1;
+      map.set(key, existing);
+    } else if (item.kind === 'merge-story') {
+      if (item.branchLabel === item.targetLabel) continue;
+      const key = `${item.branchLabel}→${item.targetLabel}`;
+      const existing = map.get(key) ?? {
+        source: item.branchLabel,
+        target: item.targetLabel,
+        mergeCount: 0,
+        openPrCount: 0,
+      };
+      existing.mergeCount += 1;
+      map.set(key, existing);
+    }
+  }
+
+  return Array.from(map.values()).sort(
+    (a, b) => b.openPrCount - a.openPrCount || b.mergeCount - a.mergeCount,
+  );
+}
+
 /**
  * Groups raw Git commits & PRs into human-readable Flow Map stories:
  * - Active Open/Draft PRs at the top
@@ -133,7 +193,7 @@ export function buildFlowStories(
         id: `merge:${commit.hash}`,
         mergeCommit: commit,
         branchLabel: inferBranchName(commit, branchCommits, linkedPrs),
-        targetLabel: targetDefault,
+        targetLabel: inferTargetBranch(commit, linkedPrs, targetDefault),
         branchCommits,
         linkedPrs,
       });
