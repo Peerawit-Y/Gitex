@@ -6,6 +6,7 @@ import type {
   WebviewToHostMessage,
 } from '../../shared/protocol.js';
 import { GitService } from '../git/gitService.js';
+import { buildGitFileUri } from '../git/gitContentProvider.js';
 import { computeGraphLayout } from '../git/graphLayout.js';
 import { parseRemoteUrl } from '../platforms/detector.js';
 import { GitHubProvider } from '../platforms/githubProvider.js';
@@ -25,6 +26,8 @@ export class GitexPanel {
   private readonly providers: GitPlatformProvider[];
   private disposables: vscode.Disposable[] = [];
   private currentRepoPath: string | null = null;
+  private gitWatcher: vscode.FileSystemWatcher | undefined;
+  private refreshTimer: ReturnType<typeof setTimeout> | undefined;
 
   public static createOrShow(context: vscode.ExtensionContext) {
     const column = vscode.window.activeTextEditor?.viewColumn ?? vscode.ViewColumn.One;
@@ -91,6 +94,14 @@ export class GitexPanel {
       case 'commits:compare':
         await this.compareCommits(message.fromHash, message.toHash);
         break;
+      case 'file:openDiff':
+        await this.openFileDiff(
+          message.leftRef,
+          message.rightRef,
+          message.filePath,
+          message.oldPath,
+        );
+        break;
       case 'branch:checkout':
         await this.runBranchAction(`Checkout ${message.branch}`, async (repo) => {
           await this.gitService.checkoutBranch(repo, message.branch);
@@ -135,6 +146,7 @@ export class GitexPanel {
     try {
       const repoPath = await this.gitService.getRepoRoot(folder.uri.fsPath);
       this.currentRepoPath = repoPath;
+      this.ensureGitWatcher(repoPath);
 
       const [currentBranch, remoteUrl, worktrees, branches, tags, logResult] = await Promise.all([
         this.gitService.getCurrentBranch(repoPath),
@@ -270,7 +282,39 @@ export class GitexPanel {
 </html>`;
   }
 
+  private ensureGitWatcher(repoPath: string) {
+    if (this.gitWatcher) return;
+    const pattern = new vscode.RelativePattern(repoPath, '.git/{HEAD,refs/**}');
+    this.gitWatcher = vscode.workspace.createFileSystemWatcher(pattern);
+    const scheduleRefresh = () => {
+      if (this.refreshTimer) clearTimeout(this.refreshTimer);
+      this.refreshTimer = setTimeout(() => {
+        void this.loadGraph(0, false);
+      }, 350);
+    };
+    this.gitWatcher.onDidChange(scheduleRefresh, null, this.disposables);
+    this.gitWatcher.onDidCreate(scheduleRefresh, null, this.disposables);
+    this.gitWatcher.onDidDelete(scheduleRefresh, null, this.disposables);
+    this.disposables.push(this.gitWatcher);
+  }
+
+  private async openFileDiff(
+    leftRef: string,
+    rightRef: string,
+    filePath: string,
+    oldPath?: string,
+  ) {
+    if (!this.currentRepoPath) return;
+    const leftUri = buildGitFileUri(this.currentRepoPath, leftRef, oldPath ?? filePath);
+    const rightUri = buildGitFileUri(this.currentRepoPath, rightRef, filePath);
+    const title = `${filePath} (${leftRef === 'EMPTY' ? 'new' : leftRef.slice(0, 7)} ↔ ${
+      rightRef === 'EMPTY' ? 'deleted' : rightRef.slice(0, 7)
+    })`;
+    await vscode.commands.executeCommand('vscode.diff', leftUri, rightUri, title);
+  }
+
   public dispose() {
+    if (this.refreshTimer) clearTimeout(this.refreshTimer);
     GitexPanel.currentPanel = undefined;
     this.panel.dispose();
     while (this.disposables.length) {

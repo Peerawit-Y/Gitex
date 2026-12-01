@@ -70,36 +70,72 @@ export class GitHubProvider implements GitPlatformProvider {
     }
 
     const items = (await res.json()) as GitHubPrApiItem[];
-    const pullRequests: PullRequestNode[] = items.map((pr) => {
-      let state: PullRequestNode['state'] = 'open';
-      if (pr.merged_at) {
-        state = 'merged';
-      } else if (pr.state === 'closed') {
-        state = 'closed';
-      } else if (pr.draft) {
-        state = 'draft';
-      }
+    const pullRequests: PullRequestNode[] = await Promise.all(
+      items.map(async (pr) => {
+        let state: PullRequestNode['state'] = 'open';
+        if (pr.merged_at) {
+          state = 'merged';
+        } else if (pr.state === 'closed') {
+          state = 'closed';
+        } else if (pr.draft) {
+          state = 'draft';
+        }
 
-      return {
-        id: `github:${pr.id}`,
-        number: pr.number,
-        title: pr.title,
-        url: pr.html_url,
-        platform: 'github',
-        state,
-        sourceBranch: pr.head.ref,
-        targetBranch: pr.base.ref,
-        headSha: pr.head.sha,
-        mergeCommitSha: pr.merge_commit_sha ?? undefined,
-        author: {
-          name: pr.user?.login ?? 'unknown',
-          avatarUrl: pr.user?.avatar_url,
-        },
-        reviewStatus: 'pending',
-        ciStatus: 'unknown',
-        updatedAt: pr.updated_at,
-      };
-    });
+        let reviewStatus: PullRequestNode['reviewStatus'] = 'pending';
+        let ciStatus: PullRequestNode['ciStatus'] = 'unknown';
+
+        // Enrich open/draft PRs with real Review & CI status (best-effort)
+        if (state === 'open' || state === 'draft') {
+          const [revRes, statusRes] = await Promise.allSettled([
+            fetch(`${apiBase}/repos/${info.owner}/${info.repo}/pulls/${pr.number}/reviews`, {
+              headers,
+              signal: AbortSignal.timeout(4000),
+            }),
+            fetch(`${apiBase}/repos/${info.owner}/${info.repo}/commits/${pr.head.sha}/status`, {
+              headers,
+              signal: AbortSignal.timeout(4000),
+            }),
+          ]);
+
+          if (revRes.status === 'fulfilled' && revRes.value.ok) {
+            const reviews = (await revRes.value.json()) as Array<{ state?: string }>;
+            const states = reviews.map((r) => r.state);
+            if (states.includes('CHANGES_REQUESTED')) {
+              reviewStatus = 'changes_requested';
+            } else if (states.includes('APPROVED')) {
+              reviewStatus = 'approved';
+            }
+          }
+
+          if (statusRes.status === 'fulfilled' && statusRes.value.ok) {
+            const combined = (await statusRes.value.json()) as { state?: string };
+            if (combined.state === 'success') ciStatus = 'success';
+            else if (combined.state === 'failure' || combined.state === 'error') ciStatus = 'failure';
+            else if (combined.state === 'pending') ciStatus = 'running';
+          }
+        }
+
+        return {
+          id: `github:${pr.id}`,
+          number: pr.number,
+          title: pr.title,
+          url: pr.html_url,
+          platform: 'github',
+          state,
+          sourceBranch: pr.head.ref,
+          targetBranch: pr.base.ref,
+          headSha: pr.head.sha,
+          mergeCommitSha: pr.merge_commit_sha ?? undefined,
+          author: {
+            name: pr.user?.login ?? 'unknown',
+            avatarUrl: pr.user?.avatar_url,
+          },
+          reviewStatus,
+          ciStatus,
+          updatedAt: pr.updated_at,
+        };
+      }),
+    );
 
     return {
       pullRequests,

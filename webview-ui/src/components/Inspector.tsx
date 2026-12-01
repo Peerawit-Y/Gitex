@@ -8,6 +8,7 @@ interface InspectorProps {
   linkedPrs: PullRequestNode[];
   onClose: () => void;
   onJumpToCommit: (hash: string) => void;
+  onOpenDiff: (leftRef: string, rightRef: string, filePath: string, oldPath?: string) => void;
   onOpenExternal: (url: string) => void;
 }
 
@@ -27,6 +28,7 @@ export function Inspector({
   linkedPrs,
   onClose,
   onJumpToCommit,
+  onOpenDiff,
   onOpenExternal,
 }: InspectorProps) {
   return (
@@ -58,7 +60,19 @@ export function Inspector({
             ) : (
               <ul className="gitex-file-list">
                 {compareResult.files.map((f) => (
-                  <li key={`cmp-${f.status}-${f.path}`} className="gitex-file-item">
+                  <li
+                    key={`cmp-${f.status}-${f.path}`}
+                    className="gitex-file-item gitex-file-clickable"
+                    onClick={() =>
+                      onOpenDiff(
+                        f.status === 'A' ? 'EMPTY' : compareResult.fromHash,
+                        f.status === 'D' ? 'EMPTY' : compareResult.toHash,
+                        f.path,
+                        f.oldPath,
+                      )
+                    }
+                    title="Click to open Diff in VS Code"
+                  >
                     <span
                       className={`gitex-file-status gitex-status-${f.status}`}
                       title={STATUS_LABEL[f.status] ?? f.status}
@@ -162,19 +176,34 @@ export function Inspector({
             <p className="gitex-muted">No file changes recorded.</p>
           ) : (
             <ul className="gitex-file-list">
-              {details.files.map((f) => (
-                <li key={`${f.status}-${f.path}`} className="gitex-file-item">
-                  <span
-                    className={`gitex-file-status gitex-status-${f.status}`}
-                    title={STATUS_LABEL[f.status] ?? f.status}
+              {details.files.map((f) => {
+                const parentRef = commit.parents[0] ?? 'EMPTY';
+                return (
+                  <li
+                    key={`${f.status}-${f.path}`}
+                    className="gitex-file-item gitex-file-clickable"
+                    onClick={() =>
+                      onOpenDiff(
+                        f.status === 'A' ? 'EMPTY' : parentRef,
+                        f.status === 'D' ? 'EMPTY' : commit.hash,
+                        f.path,
+                        f.oldPath,
+                      )
+                    }
+                    title="Click to open Diff in VS Code"
                   >
-                    {f.status}
-                  </span>
-                  <span className="gitex-file-path" title={f.path}>
-                    {f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
-                  </span>
-                </li>
-              ))}
+                    <span
+                      className={`gitex-file-status gitex-status-${f.status}`}
+                      title={STATUS_LABEL[f.status] ?? f.status}
+                    >
+                      {f.status}
+                    </span>
+                    <span className="gitex-file-path" title={f.path}>
+                      {f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </section>

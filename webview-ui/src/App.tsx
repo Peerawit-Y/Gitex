@@ -170,6 +170,15 @@ export default function App() {
     vscode?.postMessage({ type: 'pr:openExternal', url });
   };
 
+  const handleOpenDiff = (
+    leftRef: string,
+    rightRef: string,
+    filePath: string,
+    oldPath?: string,
+  ) => {
+    vscode?.postMessage({ type: 'file:openDiff', leftRef, rightRef, filePath, oldPath });
+  };
+
   const handleLoadMore = () => {
     if (!snapshot) return;
     vscode?.postMessage({ type: 'graph:loadMore', skip: snapshot.commits.length });
@@ -239,6 +248,7 @@ export default function App() {
               setCompareResult(null);
             }}
             onJumpToCommit={handleJumpToCommit}
+            onOpenDiff={handleOpenDiff}
             onOpenExternal={handleOpenExternal}
           />
         )}

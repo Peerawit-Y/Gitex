@@ -27,6 +27,8 @@
     "build:webview": "pnpm --dir webview-ui build",
     "build": "pnpm run build:ext && pnpm run build:webview",
     "typecheck": "tsc --noEmit && pnpm --dir webview-ui typecheck",
+    "test": "node --experimental-strip-types --test src/test/*.test.ts",
+    "package": "pnpm run build && pnpm dlx @vscode/vsce package --no-dependencies",
     "install:all": "pnpm install && pnpm --dir webview-ui install"
   },
   "devDependencies": {

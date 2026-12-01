@@ -112,6 +112,7 @@ export type WebviewToHostMessage =
   | { type: 'graph:loadMore'; skip: number }
   | { type: 'commit:select'; hash: string }
   | { type: 'commits:compare'; fromHash: string; toHash: string }
+  | { type: 'file:openDiff'; leftRef: string; rightRef: string; filePath: string; oldPath?: string }
   | { type: 'branch:checkout'; branch: string }
   | { type: 'branch:pull' }
   | { type: 'branch:merge'; branch: string }

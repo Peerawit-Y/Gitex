@@ -1260,3 +1260,13 @@ body {
   margin: 0;
   color: #fde047;
 }
+
+.gitex-file-clickable {
+  cursor: pointer;
+  padding: 3px 5px;
+  border-radius: 4px;
+}
+
+.gitex-file-clickable:hover {
+  background: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
+}

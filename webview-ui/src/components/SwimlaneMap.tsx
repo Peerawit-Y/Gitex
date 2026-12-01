@@ -251,9 +251,9 @@ export function SwimlaneMap({
                       markerEnd="url(#arrow-pr)"
                     />
                     <rect
-                      x={midX - 52}
+                      x={midX - 68}
                       y={y - 22}
-                      width={104}
+                      width={136}
                       height={18}
                       rx={9}
                       fill="#064e3b"
@@ -268,7 +268,19 @@ export function SwimlaneMap({
                       fontSize="10"
                       fontWeight="700"
                     >
-                      PR #{pr.number} · {pr.state.toUpperCase()}
+                      PR #{pr.number}
+                      {pr.reviewStatus === 'approved'
+                        ? ' · ✓'
+                        : pr.reviewStatus === 'changes_requested'
+                          ? ' · ✕'
+                          : ''}
+                      {pr.ciStatus === 'success'
+                        ? ' CI✓'
+                        : pr.ciStatus === 'failure'
+                          ? ' CI✕'
+                          : pr.ciStatus === 'running'
+                            ? ' CI●'
+                            : ''}
                     </text>
                   </g>
                 );
