@@ -12,7 +12,16 @@ export function activate(context: vscode.ExtensionContext) {
     GitexPanel.createOrShow(context);
   });
 
-  context.subscriptions.push(contentProvider, openGraphCmd);
+  const statusBarItem = vscode.window.createStatusBarItem(
+    vscode.StatusBarAlignment.Left,
+    90,
+  );
+  statusBarItem.text = '$(git-branch) Gitex';
+  statusBarItem.tooltip = 'Open Gitex 2D Visual Git & PR Flow (Cmd+Alt+G)';
+  statusBarItem.command = 'gitex.openGraph';
+  statusBarItem.show();
+
+  context.subscriptions.push(contentProvider, openGraphCmd, statusBarItem);
 }
 
 export function deactivate() {}

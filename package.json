@@ -2,7 +2,7 @@
   "name": "gitex",
   "displayName": "Gitex — Visual Git & PR Flow",
   "description": "Visual Git graph and PR/MR flow overlay for VS Code (GitHub, GitLab, Bitbucket).",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "publisher": "peerawit-y",
   "repository": {
     "type": "git",
@@ -15,13 +15,31 @@
     "SCM Providers",
     "Visualization"
   ],
-  "activationEvents": [],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "main": "./dist/extension.js",
   "contributes": {
     "commands": [
       {
         "command": "gitex.openGraph",
-        "title": "Gitex: Open Visual Git Graph"
+        "title": "Gitex: Open Visual Git Graph",
+        "icon": "$(git-branch)"
+      }
+    ],
+    "menus": {
+      "scm/title": [
+        {
+          "command": "gitex.openGraph",
+          "group": "navigation@1"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "gitex.openGraph",
+        "key": "ctrl+alt+g",
+        "mac": "cmd+alt+g"
       }
     ],
     "viewsContainers": {
