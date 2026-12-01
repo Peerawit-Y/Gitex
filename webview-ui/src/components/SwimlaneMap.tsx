@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { CommitNode, PullRequestNode } from '../../../shared/protocol';
-import type { SwimlaneData } from '../utils/swimlaneBuilder';
+import { computeAncestorSet, type SwimlaneData } from '../utils/swimlaneBuilder';
 
 const COL_WIDTH = 250;
 const CARD_WIDTH = 216;
@@ -13,7 +13,11 @@ interface SwimlaneMapProps {
   data: SwimlaneData;
   prsByCommit: Map<string, PullRequestNode[]>;
   selectedHash: string | null;
-  onSelectCommit: (commit: CommitNode) => void;
+  compareHash: string | null;
+  onSelectCommit: (commit: CommitNode, shiftKey: boolean) => void;
+  onCheckoutBranch: (branch: string) => void;
+  onPullBranch: () => void;
+  onMergeBranch: (branch: string) => void;
   onOpenExternal: (url: string) => void;
   hasMore: boolean;
   onLoadMore: () => void;
@@ -36,13 +40,24 @@ export function SwimlaneMap({
   data,
   prsByCommit,
   selectedHash,
+  compareHash,
   onSelectCommit,
+  onCheckoutBranch,
+  onPullBranch,
+  onMergeBranch,
   onOpenExternal,
   hasMore,
   onLoadMore,
 }: SwimlaneMapProps) {
   const [zoom, setZoom] = useState<number>(1);
+  const [tracePath, setTracePath] = useState<boolean>(true);
   const { columns, commits, edges, openPrs, laneByBranch } = data;
+
+  const ancestorSet = useMemo(
+    () => (tracePath && selectedHash ? computeAncestorSet(commits, selectedHash) : new Set<string>()),
+    [commits, selectedHash, tracePath],
+  );
+  const isTracing = tracePath && Boolean(selectedHash) && ancestorSet.size > 0;
 
   const indexByHash = new Map<string, number>();
   commits.forEach((c, idx) => indexByHash.set(c.hash, idx));
@@ -61,10 +76,19 @@ export function SwimlaneMap({
       <div className="swimlane-controls">
         <div className="swimlane-legend">
           <span className="legend-chip legend-trunk">● Commit</span>
-          <span className="legend-chip legend-merge">━▶ Merge Across Branches</span>
-          <span className="legend-chip legend-open">┄▶ Open PR Flow</span>
+          <span className="legend-chip legend-merge">━▶ Merge</span>
+          <span className="legend-chip legend-open">┄▶ Open PR</span>
+          <span className="swimlane-hint">Tip: Shift+Click 2 cards to compare</span>
         </div>
         <div className="swimlane-zoom">
+          <button
+            type="button"
+            className={`gitex-btn ${tracePath ? 'gitex-btn-active' : ''}`}
+            onClick={() => setTracePath(!tracePath)}
+            title="Highlight ancestor path of selected commit"
+          >
+            Path Tracer
+          </button>
           {[0.75, 1, 1.15].map((z) => (
             <button
               key={z}
@@ -109,7 +133,48 @@ export function SwimlaneMap({
                   {col.openPrCount > 0 && (
                     <span className="swimlane-pr-count">{col.openPrCount} PR</span>
                   )}
+                  {col.worktreeFolder && (
+                    <span
+                      className="swimlane-wt-badge"
+                      title={`Checked out in worktree: ${col.worktreeFolder}`}
+                    >
+                      🌲 {col.worktreeFolder}
+                    </span>
+                  )}
                 </div>
+                {col.hasRealBranch && (
+                  <div className="swimlane-col-actions">
+                    {col.isCurrent ? (
+                      <button
+                        type="button"
+                        className="swimlane-action-btn"
+                        onClick={onPullBranch}
+                        title={`git pull (${col.name})`}
+                      >
+                        ↓ Pull
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="swimlane-action-btn"
+                          onClick={() => onCheckoutBranch(col.name)}
+                          title={`git checkout ${col.name}`}
+                        >
+                          Checkout
+                        </button>
+                        <button
+                          type="button"
+                          className="swimlane-action-btn"
+                          onClick={() => onMergeBranch(col.name)}
+                          title={`git merge ${col.name} into current branch`}
+                        >
+                          Merge
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -221,6 +286,9 @@ export function SwimlaneMap({
                 const y2 = rowCenterY(toIdx);
                 const colColor = columns[edge.toLane]?.color ?? '#38bdf8';
 
+                const edgeInTrace =
+                  !isTracing || (ancestorSet.has(edge.fromHash) && ancestorSet.has(edge.toHash));
+
                 if (x1 === x2) {
                   return (
                     <line
@@ -230,8 +298,8 @@ export function SwimlaneMap({
                       x2={x2}
                       y2={y2 - CARD_HEIGHT / 2}
                       stroke={colColor}
-                      strokeWidth={2.2}
-                      strokeOpacity={0.7}
+                      strokeWidth={edgeInTrace && isTracing ? 3 : 2.2}
+                      strokeOpacity={edgeInTrace ? 0.85 : 0.14}
                     />
                   );
                 }
@@ -249,10 +317,10 @@ export function SwimlaneMap({
                     d={d}
                     fill="none"
                     stroke={isMergeEdge ? '#a78bfa' : colColor}
-                    strokeWidth={isMergeEdge ? 2.6 : 2}
+                    strokeWidth={edgeInTrace && isTracing ? 3.2 : isMergeEdge ? 2.6 : 2}
                     strokeDasharray={isMergeEdge ? '5 3' : undefined}
-                    strokeOpacity={0.9}
-                    markerEnd={isMergeEdge ? 'url(#arrow-merge)' : undefined}
+                    strokeOpacity={edgeInTrace ? 0.95 : 0.12}
+                    markerEnd={isMergeEdge && edgeInTrace ? 'url(#arrow-merge)' : undefined}
                   />
                 );
               })}
@@ -264,6 +332,8 @@ export function SwimlaneMap({
               const cy = rowCenterY(idx);
               const colColor = columns[commit.lane]?.color ?? '#38bdf8';
               const isSelected = commit.hash === selectedHash;
+              const isCompare = commit.hash === compareHash;
+              const isDimmed = isTracing && !ancestorSet.has(commit.hash) && !isCompare;
               const linkedPrs = prsByCommit.get(commit.hash) ?? [];
 
               return (
@@ -271,17 +341,17 @@ export function SwimlaneMap({
                   key={commit.hash}
                   className={`lane-card ${commit.isMerge ? 'lane-card-merge' : ''} ${
                     isSelected ? 'lane-card-selected' : ''
-                  }`}
+                  } ${isCompare ? 'lane-card-compare' : ''} ${isDimmed ? 'lane-card-dimmed' : ''}`}
                   style={{
                     left: cx - CARD_WIDTH / 2,
                     top: cy - CARD_HEIGHT / 2,
                     width: CARD_WIDTH,
                     height: CARD_HEIGHT,
-                    borderLeftColor: colColor,
                   }}
-                  onClick={() => onSelectCommit(commit)}
+                  onClick={(e) => onSelectCommit(commit, e.shiftKey)}
                 >
                   <div className="lane-card-top">
+                    <span className="swimlane-col-dot" style={{ background: colColor }} />
                     <code className="lane-card-sha">{commit.shortHash}</code>
                     {commit.isMerge && <span className="gitex-merge-tag">MERGE</span>}
                     {linkedPrs.slice(0, 1).map((pr) => (

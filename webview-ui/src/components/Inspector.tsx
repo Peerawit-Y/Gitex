@@ -1,8 +1,10 @@
-import type { CommitDetails, CommitNode, PullRequestNode } from '../../../shared/protocol';
+import type { CommitDetails, CommitNode, CompareResult, PullRequestNode } from '../../../shared/protocol';
 
 interface InspectorProps {
   commit: CommitNode;
   details: CommitDetails | null;
+  compareResult: CompareResult | null;
+  onClearCompare: () => void;
   linkedPrs: PullRequestNode[];
   onClose: () => void;
   onJumpToCommit: (hash: string) => void;
@@ -20,6 +22,8 @@ const STATUS_LABEL: Record<string, string> = {
 export function Inspector({
   commit,
   details,
+  compareResult,
+  onClearCompare,
   linkedPrs,
   onClose,
   onJumpToCommit,
@@ -38,6 +42,39 @@ export function Inspector({
       </div>
 
       <div className="gitex-inspector-body">
+        {compareResult && (
+          <section className="gitex-section gitex-compare-box">
+            <div className="gitex-compare-header">
+              <h3>
+                Compare {compareResult.fromHash.slice(0, 7)} ↔ {compareResult.toHash.slice(0, 7)} (
+                {compareResult.files.length} files)
+              </h3>
+              <button type="button" className="gitex-close-btn" onClick={onClearCompare}>
+                ✕
+              </button>
+            </div>
+            {compareResult.files.length === 0 ? (
+              <p className="gitex-muted">No file differences between these commits.</p>
+            ) : (
+              <ul className="gitex-file-list">
+                {compareResult.files.map((f) => (
+                  <li key={`cmp-${f.status}-${f.path}`} className="gitex-file-item">
+                    <span
+                      className={`gitex-file-status gitex-status-${f.status}`}
+                      title={STATUS_LABEL[f.status] ?? f.status}
+                    >
+                      {f.status}
+                    </span>
+                    <span className="gitex-file-path" title={f.path}>
+                      {f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
         <h2 className="gitex-inspector-subject">{commit.subject}</h2>
         {details?.body && <pre className="gitex-commit-body">{details.body}</pre>}
 

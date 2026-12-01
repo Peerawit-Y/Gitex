@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type {
   CommitDetails,
   CommitNode,
+  CompareResult,
   GraphSnapshot,
   HostToWebviewMessage,
   PullRequestNode,
@@ -30,6 +31,8 @@ export default function App() {
   const [mergesOnly, setMergesOnly] = useState(false);
   const [prsOnly, setPrsOnly] = useState(false);
   const [selectedHash, setSelectedHash] = useState<string | null>(null);
+  const [compareHash, setCompareHash] = useState<string | null>(null);
+  const [compareResult, setCompareResult] = useState<CompareResult | null>(null);
   const [detailsMap, setDetailsMap] = useState<Record<string, CommitDetails>>({});
 
   useEffect(() => {
@@ -52,6 +55,9 @@ export default function App() {
           break;
         case 'commit:details':
           setDetailsMap((prev) => ({ ...prev, [msg.payload.hash]: msg.payload }));
+          break;
+        case 'commits:compareResult':
+          setCompareResult(msg.payload);
           break;
         case 'graph:error':
           setError(msg.message);
@@ -104,6 +110,7 @@ export default function App() {
       filteredCommits,
       snapshot?.edges ?? [],
       snapshot?.pullRequests ?? [],
+      snapshot?.worktrees ?? [],
       snapshot?.currentBranch ?? null,
     );
   }, [filteredCommits, snapshot]);
@@ -113,11 +120,36 @@ export default function App() {
     [snapshot, selectedHash],
   );
 
-  const handleSelectCommit = (commit: CommitNode) => {
+  const handleSelectCommit = (commit: CommitNode, shiftKey = false) => {
+    if (shiftKey && selectedHash && selectedHash !== commit.hash) {
+      setCompareHash(commit.hash);
+      setCompareResult(null);
+      vscode?.postMessage({
+        type: 'commits:compare',
+        fromHash: commit.hash,
+        toHash: selectedHash,
+      });
+      return;
+    }
+
     setSelectedHash(commit.hash);
+    setCompareHash(null);
+    setCompareResult(null);
     if (!detailsMap[commit.hash]) {
       vscode?.postMessage({ type: 'commit:select', hash: commit.hash });
     }
+  };
+
+  const handleCheckoutBranch = (branch: string) => {
+    vscode?.postMessage({ type: 'branch:checkout', branch });
+  };
+
+  const handlePullBranch = () => {
+    vscode?.postMessage({ type: 'branch:pull' });
+  };
+
+  const handleMergeBranch = (branch: string) => {
+    vscode?.postMessage({ type: 'branch:merge', branch });
   };
 
   const handleJumpToCommit = (hash: string) => {
@@ -180,7 +212,11 @@ export default function App() {
             data={swimlaneData}
             prsByCommit={prsByCommit}
             selectedHash={selectedHash}
+            compareHash={compareHash}
             onSelectCommit={handleSelectCommit}
+            onCheckoutBranch={handleCheckoutBranch}
+            onPullBranch={handlePullBranch}
+            onMergeBranch={handleMergeBranch}
             onOpenExternal={handleOpenExternal}
             hasMore={Boolean(snapshot?.hasMore) && !search && !mergesOnly && !prsOnly}
             onLoadMore={handleLoadMore}
@@ -191,8 +227,17 @@ export default function App() {
           <Inspector
             commit={selectedCommit}
             details={detailsMap[selectedCommit.hash] ?? null}
+            compareResult={compareResult}
+            onClearCompare={() => {
+              setCompareHash(null);
+              setCompareResult(null);
+            }}
             linkedPrs={prsByCommit.get(selectedCommit.hash) ?? []}
-            onClose={() => setSelectedHash(null)}
+            onClose={() => {
+              setSelectedHash(null);
+              setCompareHash(null);
+              setCompareResult(null);
+            }}
             onJumpToCommit={handleJumpToCommit}
             onOpenExternal={handleOpenExternal}
           />

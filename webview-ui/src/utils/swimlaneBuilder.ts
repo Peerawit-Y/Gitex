@@ -1,4 +1,4 @@
-import type { CommitNode, GraphEdge, PullRequestNode } from '../../../shared/protocol';
+import type { CommitNode, GraphEdge, PullRequestNode, WorktreeInfo } from '../../../shared/protocol';
 
 export const LANE_PALETTE = [
   '#38bdf8', // sky (main)
@@ -18,6 +18,8 @@ export interface SwimlaneColumn {
   isCurrent: boolean;
   commitCount: number;
   openPrCount: number;
+  worktreeFolder?: string;
+  hasRealBranch: boolean;
 }
 
 export interface SwimlaneData {
@@ -62,10 +64,15 @@ export function buildSwimlaneData(
   commits: CommitNode[],
   edges: GraphEdge[],
   pullRequests: PullRequestNode[],
+  worktrees: WorktreeInfo[],
   currentBranch: string | null,
 ): SwimlaneData {
   const maxLane = commits.reduce((max, c) => Math.max(max, c.lane), 0);
   const commitsByLane = new Map<number, CommitNode[]>();
+  const wtByBranch = new Map<string, WorktreeInfo>();
+  for (const wt of worktrees) {
+    if (wt.branch) wtByBranch.set(wt.branch, wt);
+  }
 
   for (let i = 0; i <= maxLane; i++) {
     commitsByLane.set(i, []);
@@ -81,6 +88,9 @@ export function buildSwimlaneData(
   for (let lane = 0; lane <= maxLane; lane++) {
     const laneCommits = commitsByLane.get(lane) ?? [];
     const name = inferLaneName(lane, laneCommits, currentBranch);
+    const hasRealBranch =
+      laneCommits.some((c) => c.refs.branches.length > 0) ||
+      (lane === 0 && Boolean(currentBranch));
     const isCurrent =
       laneCommits.some((c) => c.refs.branches.some((b) => b.isCurrent)) ||
       (lane === 0 && Boolean(currentBranch) && name === currentBranch);
@@ -99,6 +109,8 @@ export function buildSwimlaneData(
       (pr) => pr.sourceBranch === name || pr.targetBranch === name,
     ).length;
 
+    const wt = wtByBranch.get(name);
+
     columns.push({
       lane,
       name,
@@ -106,6 +118,8 @@ export function buildSwimlaneData(
       isCurrent,
       commitCount: laneCommits.length,
       openPrCount,
+      worktreeFolder: wt && !wt.isMain ? wt.folderName : undefined,
+      hasRealBranch,
     });
   }
 
@@ -116,4 +130,28 @@ export function buildSwimlaneData(
     openPrs,
     laneByBranch,
   };
+}
+
+export function computeAncestorSet(commits: CommitNode[], startHash: string | null): Set<string> {
+  const result = new Set<string>();
+  if (!startHash) return result;
+
+  const byHash = new Map<string, CommitNode>();
+  for (const c of commits) byHash.set(c.hash, c);
+
+  const queue: string[] = [startHash];
+  while (queue.length > 0) {
+    const cur = queue.shift()!;
+    if (result.has(cur)) continue;
+    result.add(cur);
+    const node = byHash.get(cur);
+    if (node) {
+      for (const p of node.parents) {
+        if (!result.has(p) && byHash.has(p)) {
+          queue.push(p);
+        }
+      }
+    }
+  }
+  return result;
 }

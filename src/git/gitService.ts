@@ -6,7 +6,9 @@ import type {
   CommitDetails,
   CommitFileChange,
   CommitNode,
+  CompareResult,
   TagRef,
+  WorktreeInfo,
 } from '../../shared/protocol.js';
 
 const execFileAsync = promisify(execFile);
@@ -225,5 +227,78 @@ export class GitService {
 
   getRepoDisplayName(repoPath: string): string {
     return path.basename(repoPath);
+  }
+
+  async getWorktrees(repoPath: string): Promise<WorktreeInfo[]> {
+    try {
+      const out = await runGit(repoPath, ['worktree', 'list', '--porcelain']);
+      const blocks = out.trim().split(/\r?\n\r?\n/).filter(Boolean);
+      const result: WorktreeInfo[] = [];
+
+      blocks.forEach((block, index) => {
+        let wtPath = '';
+        let head = '';
+        let branch: string | null = null;
+
+        for (const line of block.split(/\r?\n/)) {
+          if (line.startsWith('worktree ')) {
+            wtPath = line.slice('worktree '.length).trim();
+          } else if (line.startsWith('HEAD ')) {
+            head = line.slice('HEAD '.length).trim();
+          } else if (line.startsWith('branch ')) {
+            branch = line.slice('branch '.length).trim().replace(/^refs\/heads\//, '');
+          }
+        }
+
+        if (wtPath) {
+          result.push({
+            path: wtPath,
+            folderName: path.basename(wtPath),
+            branch,
+            head,
+            isMain: index === 0,
+          });
+        }
+      });
+
+      return result;
+    } catch {
+      return [];
+    }
+  }
+
+  async compareCommits(repoPath: string, fromHash: string, toHash: string): Promise<CompareResult> {
+    const out = await runGit(repoPath, ['diff', '--name-status', fromHash, toHash]);
+    const files: CommitFileChange[] = [];
+
+    for (const line of out.split('\n')) {
+      if (!line.trim()) continue;
+      const parts = line.split('\t');
+      const rawStatus = parts[0] ?? '?';
+      const statusChar = rawStatus[0] as CommitFileChange['status'];
+
+      if ((statusChar === 'R' || statusChar === 'C') && parts.length >= 3) {
+        files.push({ status: statusChar, oldPath: parts[1], path: parts[2] });
+      } else if (parts.length >= 2) {
+        files.push({
+          status: ['A', 'M', 'D', 'R', 'C', 'T', 'U'].includes(statusChar) ? statusChar : '?',
+          path: parts[1],
+        });
+      }
+    }
+
+    return { fromHash, toHash, files };
+  }
+
+  async checkoutBranch(repoPath: string, branch: string): Promise<void> {
+    await runGit(repoPath, ['checkout', branch]);
+  }
+
+  async pullCurrentBranch(repoPath: string): Promise<void> {
+    await runGit(repoPath, ['pull']);
+  }
+
+  async mergeBranch(repoPath: string, branch: string): Promise<void> {
+    await runGit(repoPath, ['merge', branch]);
   }
 }

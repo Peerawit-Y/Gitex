@@ -1122,7 +1122,6 @@ body {
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid var(--vscode-panel-border, #3c3c3c);
-  border-left: 3px solid #38bdf8;
   background: var(--vscode-sideBar-background, #252526);
   display: flex;
   flex-direction: column;
@@ -1195,4 +1194,69 @@ body {
   padding: 0 4px;
   border-radius: 3px;
   background: rgba(255, 255, 255, 0.08);
+}
+
+/* Path Tracer, Worktree Badge, Quick Actions, Compare */
+.swimlane-hint {
+  opacity: 0.55;
+  font-size: 11px;
+}
+
+.swimlane-wt-badge {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(52, 211, 153, 0.16);
+  color: #6ee7b7;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.swimlane-col-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.swimlane-action-btn {
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--vscode-panel-border, #3c3c3c);
+  background: var(--vscode-editor-background, #1e1e1e);
+  color: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.swimlane-action-btn:hover {
+  border-color: #38bdf8;
+  color: #7dd3fc;
+}
+
+.lane-card-dimmed {
+  opacity: 0.25;
+}
+
+.lane-card-compare {
+  border-color: #facc15 !important;
+  box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.35);
+}
+
+.gitex-compare-box {
+  padding: 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(250, 204, 21, 0.4);
+  background: rgba(250, 204, 21, 0.06);
+}
+
+.gitex-compare-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.gitex-compare-header h3 {
+  margin: 0;
+  color: #fde047;
 }

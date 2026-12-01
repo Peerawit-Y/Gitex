@@ -88,6 +88,32 @@ export class GitexPanel {
       case 'commit:select':
         await this.loadCommitDetails(message.hash);
         break;
+      case 'commits:compare':
+        await this.compareCommits(message.fromHash, message.toHash);
+        break;
+      case 'branch:checkout':
+        await this.runBranchAction(`Checkout ${message.branch}`, async (repo) => {
+          await this.gitService.checkoutBranch(repo, message.branch);
+        });
+        break;
+      case 'branch:pull':
+        await this.runBranchAction('Pull current branch', async (repo) => {
+          await this.gitService.pullCurrentBranch(repo);
+        });
+        break;
+      case 'branch:merge': {
+        const confirm = await vscode.window.showWarningMessage(
+          `Merge branch "${message.branch}" into current branch?`,
+          { modal: true },
+          'Merge',
+        );
+        if (confirm === 'Merge') {
+          await this.runBranchAction(`Merge ${message.branch}`, async (repo) => {
+            await this.gitService.mergeBranch(repo, message.branch);
+          });
+        }
+        break;
+      }
       case 'pr:openExternal':
         void vscode.env.openExternal(vscode.Uri.parse(message.url));
         break;
@@ -110,9 +136,10 @@ export class GitexPanel {
       const repoPath = await this.gitService.getRepoRoot(folder.uri.fsPath);
       this.currentRepoPath = repoPath;
 
-      const [currentBranch, remoteUrl, branches, tags, logResult] = await Promise.all([
+      const [currentBranch, remoteUrl, worktrees, branches, tags, logResult] = await Promise.all([
         this.gitService.getCurrentBranch(repoPath),
         this.gitService.getRemoteUrl(repoPath),
+        this.gitService.getWorktrees(repoPath),
         this.gitService.getBranches(repoPath),
         this.gitService.getTags(repoPath),
         this.gitService.getCommits(repoPath, 200, skip),
@@ -134,6 +161,7 @@ export class GitexPanel {
           currentBranch,
           platform,
           authRequired: false,
+          worktrees,
           commits,
           edges,
           pullRequests: [],
@@ -159,6 +187,7 @@ export class GitexPanel {
                   currentBranch,
                   platform,
                   authRequired: prResult.authRequired,
+                  worktrees,
                   commits,
                   edges,
                   pullRequests,
@@ -190,6 +219,29 @@ export class GitexPanel {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       this.postMessage({ type: 'graph:error', message: `Failed to load commit details: ${msg}` });
+    }
+  }
+
+  private async compareCommits(fromHash: string, toHash: string) {
+    if (!this.currentRepoPath) return;
+    try {
+      const result = await this.gitService.compareCommits(this.currentRepoPath, fromHash, toHash);
+      this.postMessage({ type: 'commits:compareResult', payload: result });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      void vscode.window.showErrorMessage(`Gitex Compare failed: ${msg}`);
+    }
+  }
+
+  private async runBranchAction(label: string, fn: (repoPath: string) => Promise<void>) {
+    if (!this.currentRepoPath) return;
+    try {
+      await fn(this.currentRepoPath);
+      void vscode.window.showInformationMessage(`Gitex: ${label} succeeded.`);
+      await this.loadGraph(0, false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      void vscode.window.showErrorMessage(`Gitex: ${label} failed — ${msg}`);
     }
   }
 
