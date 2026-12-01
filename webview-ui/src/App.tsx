@@ -8,9 +8,9 @@ import type {
   WebviewToHostMessage,
 } from '../../shared/protocol';
 import { Toolbar } from './components/Toolbar';
-import { FlowMap } from './components/FlowMap';
+import { SwimlaneMap } from './components/SwimlaneMap';
 import { Inspector } from './components/Inspector';
-import { buildFlowStories, extractBranchFlows } from './utils/storyBuilder';
+import { buildSwimlaneData } from './utils/swimlaneBuilder';
 
 declare global {
   interface Window {
@@ -79,47 +79,34 @@ export default function App() {
     return map;
   }, [snapshot]);
 
-  const allStories = useMemo(() => {
+  const filteredCommits = useMemo(() => {
     if (!snapshot) return [];
-    return buildFlowStories(snapshot.commits, snapshot.pullRequests, snapshot.currentBranch);
-  }, [snapshot]);
-
-  const branchFlows = useMemo(() => extractBranchFlows(allStories), [allStories]);
-
-  const stories = useMemo(() => {
     const q = search.trim().toLowerCase();
-
-    return allStories.filter((item) => {
-      if (mergesOnly && item.kind !== 'merge-story') return false;
-      if (prsOnly) {
-        if (item.kind === 'trunk-commit' && item.linkedPrs.length === 0) return false;
-        if (item.kind === 'merge-story' && item.linkedPrs.length === 0) return false;
-      }
+    return snapshot.commits.filter((c) => {
+      if (mergesOnly && !c.isMerge) return false;
+      const linkedPrs = prsByCommit.get(c.hash) ?? [];
+      if (prsOnly && linkedPrs.length === 0) return false;
       if (!q) return true;
-
-      if (item.kind === 'open-pr') {
-        return (
-          item.pr.title.toLowerCase().includes(q) ||
-          item.pr.sourceBranch.toLowerCase().includes(q) ||
-          item.pr.targetBranch.toLowerCase().includes(q) ||
-          `#${item.pr.number}`.includes(q)
-        );
-      }
-      if (item.kind === 'merge-story') {
-        return (
-          item.branchLabel.toLowerCase().includes(q) ||
-          item.targetLabel.toLowerCase().includes(q) ||
-          item.mergeCommit.subject.toLowerCase().includes(q) ||
-          item.branchCommits.some((c) => c.subject.toLowerCase().includes(q))
-        );
-      }
+      const inRefs =
+        c.refs.branches.some((b) => b.name.toLowerCase().includes(q)) ||
+        c.refs.tags.some((t) => t.name.toLowerCase().includes(q));
       return (
-        item.commit.subject.toLowerCase().includes(q) ||
-        item.commit.authorName.toLowerCase().includes(q) ||
-        item.commit.hash.toLowerCase().startsWith(q)
+        c.subject.toLowerCase().includes(q) ||
+        c.authorName.toLowerCase().includes(q) ||
+        c.hash.toLowerCase().startsWith(q) ||
+        inRefs
       );
     });
-  }, [allStories, search, mergesOnly, prsOnly]);
+  }, [snapshot, search, mergesOnly, prsOnly, prsByCommit]);
+
+  const swimlaneData = useMemo(() => {
+    return buildSwimlaneData(
+      filteredCommits,
+      snapshot?.edges ?? [],
+      snapshot?.pullRequests ?? [],
+      snapshot?.currentBranch ?? null,
+    );
+  }, [filteredCommits, snapshot]);
 
   const selectedCommit = useMemo(
     () => snapshot?.commits.find((c) => c.hash === selectedHash) ?? null,
@@ -161,7 +148,7 @@ export default function App() {
       <Toolbar
         repoName={snapshot?.repoName ?? 'Gitex'}
         currentBranch={snapshot?.currentBranch ?? null}
-        commitCount={snapshot?.commits.length ?? 0}
+        commitCount={filteredCommits.length}
         prCount={snapshot?.pullRequests.length ?? 0}
         platform={snapshot?.platform ?? null}
         authRequired={Boolean(snapshot?.authRequired)}
@@ -185,17 +172,15 @@ export default function App() {
             </button>
           </div>
         ) : !snapshot && loading ? (
-          <div className="gitex-state">Loading Git Flow Map...</div>
-        ) : stories.length === 0 ? (
-          <div className="gitex-state">No matching flows found.</div>
+          <div className="gitex-state">Loading 2D Swimlane Map...</div>
+        ) : filteredCommits.length === 0 ? (
+          <div className="gitex-state">No matching commits found.</div>
         ) : (
-          <FlowMap
-            stories={stories}
-            branchFlows={branchFlows}
-            trunkName={snapshot?.currentBranch ?? 'main'}
+          <SwimlaneMap
+            data={swimlaneData}
+            prsByCommit={prsByCommit}
             selectedHash={selectedHash}
             onSelectCommit={handleSelectCommit}
-            onSelectBranch={(branch) => setSearch((prev) => (prev === branch ? '' : branch))}
             onOpenExternal={handleOpenExternal}
             hasMore={Boolean(snapshot?.hasMore) && !search && !mergesOnly && !prsOnly}
             onLoadMore={handleLoadMore}

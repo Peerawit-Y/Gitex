@@ -1,0 +1,324 @@
+import { useState } from 'react';
+import type { CommitNode, PullRequestNode } from '../../../shared/protocol';
+import type { SwimlaneData } from '../utils/swimlaneBuilder';
+
+const COL_WIDTH = 250;
+const CARD_WIDTH = 216;
+const CARD_HEIGHT = 64;
+const ROW_HEIGHT = 86;
+const TOP_PAD = 24;
+const LEFT_PAD = 24;
+
+interface SwimlaneMapProps {
+  data: SwimlaneData;
+  prsByCommit: Map<string, PullRequestNode[]>;
+  selectedHash: string | null;
+  onSelectCommit: (commit: CommitNode) => void;
+  onOpenExternal: (url: string) => void;
+  hasMore: boolean;
+  onLoadMore: () => void;
+}
+
+function formatShortDate(iso: string): string {
+  if (!iso) return '';
+  const diffSec = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  if (diffSec < 60) return 'now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d`;
+  return new Date(iso).toLocaleDateString();
+}
+
+export function SwimlaneMap({
+  data,
+  prsByCommit,
+  selectedHash,
+  onSelectCommit,
+  onOpenExternal,
+  hasMore,
+  onLoadMore,
+}: SwimlaneMapProps) {
+  const [zoom, setZoom] = useState<number>(1);
+  const { columns, commits, edges, openPrs, laneByBranch } = data;
+
+  const indexByHash = new Map<string, number>();
+  commits.forEach((c, idx) => indexByHash.set(c.hash, idx));
+
+  const prBandHeight = openPrs.length > 0 ? 58 : 0;
+  const totalWidth = Math.max(columns.length * COL_WIDTH + LEFT_PAD * 2, 600);
+  const totalHeight = TOP_PAD + prBandHeight + commits.length * ROW_HEIGHT + 40;
+
+  const colCenterX = (lane: number) => LEFT_PAD + lane * COL_WIDTH + COL_WIDTH / 2;
+  const rowCenterY = (rowIdx: number) =>
+    TOP_PAD + prBandHeight + rowIdx * ROW_HEIGHT + CARD_HEIGHT / 2;
+
+  return (
+    <div className="swimlane-wrapper">
+      {/* Zoom & Legend Strip */}
+      <div className="swimlane-controls">
+        <div className="swimlane-legend">
+          <span className="legend-chip legend-trunk">● Commit</span>
+          <span className="legend-chip legend-merge">━▶ Merge Across Branches</span>
+          <span className="legend-chip legend-open">┄▶ Open PR Flow</span>
+        </div>
+        <div className="swimlane-zoom">
+          {[0.75, 1, 1.15].map((z) => (
+            <button
+              key={z}
+              type="button"
+              className={`gitex-btn ${zoom === z ? 'gitex-btn-active' : ''}`}
+              onClick={() => setZoom(z)}
+            >
+              {Math.round(z * 100)}%
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 2D Scrollable Canvas */}
+      <div className="swimlane-scroll">
+        <div
+          className="swimlane-stage"
+          style={{
+            width: totalWidth,
+            minHeight: totalHeight,
+            transform: `scale(${zoom})`,
+            transformOrigin: 'top left',
+          }}
+        >
+          {/* Sticky Column Headers */}
+          <div className="swimlane-headers" style={{ paddingLeft: LEFT_PAD }}>
+            {columns.map((col) => (
+              <div
+                key={col.lane}
+                className={`swimlane-col-header ${col.isCurrent ? 'swimlane-col-current' : ''}`}
+                style={{ width: COL_WIDTH, borderTopColor: col.color }}
+              >
+                <div className="swimlane-col-title">
+                  <span className="swimlane-col-dot" style={{ background: col.color }} />
+                  <span className="swimlane-col-name" title={col.name}>
+                    {col.name}
+                  </span>
+                  {col.isCurrent && <span className="swimlane-head-badge">HEAD</span>}
+                </div>
+                <div className="swimlane-col-stats">
+                  <span>{col.commitCount} commits</span>
+                  {col.openPrCount > 0 && (
+                    <span className="swimlane-pr-count">{col.openPrCount} PR</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* 2D Graph Body */}
+          <div className="swimlane-canvas" style={{ width: totalWidth, height: totalHeight }}>
+            {/* Background Vertical Lane Tracks */}
+            {columns.map((col) => (
+              <div
+                key={`track-${col.lane}`}
+                className="swimlane-track"
+                style={{
+                  left: LEFT_PAD + col.lane * COL_WIDTH,
+                  width: COL_WIDTH,
+                  height: totalHeight,
+                }}
+              >
+                <div
+                  className="swimlane-track-line"
+                  style={{ background: col.color }}
+                />
+              </div>
+            ))}
+
+            {/* SVG Connections Layer (Edges + Cross-Column Merge & PR Arrows) */}
+            <svg className="swimlane-svg" width={totalWidth} height={totalHeight}>
+              <defs>
+                <marker
+                  id="arrow-merge"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#a78bfa" />
+                </marker>
+                <marker
+                  id="arrow-pr"
+                  viewBox="0 0 10 10"
+                  refX="8"
+                  refY="5"
+                  markerWidth="6"
+                  markerHeight="6"
+                  orient="auto-start-reverse"
+                >
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+                </marker>
+              </defs>
+
+              {/* Open PR Cross-Column Arrows at Top */}
+              {openPrs.map((pr, idx) => {
+                const srcLane = laneByBranch.get(pr.sourceBranch) ?? Math.min(1, columns.length - 1);
+                const dstLane = laneByBranch.get(pr.targetBranch) ?? 0;
+                const x1 = colCenterX(srcLane);
+                const x2 = colCenterX(dstLane);
+                const y = TOP_PAD + 18 + idx * 14;
+                const midX = (x1 + x2) / 2;
+
+                return (
+                  <g
+                    key={pr.id}
+                    className="swimlane-pr-arrow-group"
+                    onClick={() => onOpenExternal(pr.url)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <path
+                      d={`M ${x1} ${y} Q ${midX} ${y - 16}, ${x2} ${y}`}
+                      fill="none"
+                      stroke="#34d399"
+                      strokeWidth={2.5}
+                      strokeDasharray="6 4"
+                      markerEnd="url(#arrow-pr)"
+                    />
+                    <rect
+                      x={midX - 52}
+                      y={y - 22}
+                      width={104}
+                      height={18}
+                      rx={9}
+                      fill="#064e3b"
+                      stroke="#34d399"
+                      strokeWidth={1}
+                    />
+                    <text
+                      x={midX}
+                      y={y - 10}
+                      textAnchor="middle"
+                      fill="#6ee7b7"
+                      fontSize="10"
+                      fontWeight="700"
+                    >
+                      PR #{pr.number} · {pr.state.toUpperCase()}
+                    </text>
+                  </g>
+                );
+              })}
+
+              {/* Commit-to-Parent Edges */}
+              {edges.map((edge, i) => {
+                const fromIdx = indexByHash.get(edge.fromHash);
+                const toIdx = indexByHash.get(edge.toHash);
+                if (fromIdx === undefined || toIdx === undefined) return null;
+
+                const x1 = colCenterX(edge.fromLane);
+                const y1 = rowCenterY(fromIdx);
+                const x2 = colCenterX(edge.toLane);
+                const y2 = rowCenterY(toIdx);
+                const colColor = columns[edge.toLane]?.color ?? '#38bdf8';
+
+                if (x1 === x2) {
+                  return (
+                    <line
+                      key={`${edge.fromHash}-${edge.toHash}-${i}`}
+                      x1={x1}
+                      y1={y1 + CARD_HEIGHT / 2}
+                      x2={x2}
+                      y2={y2 - CARD_HEIGHT / 2}
+                      stroke={colColor}
+                      strokeWidth={2.2}
+                      strokeOpacity={0.7}
+                    />
+                  );
+                }
+
+                // Cross-column smooth Bezier curve (Fork or Merge!)
+                const isMergeEdge = edge.kind === 'merge';
+                const startY = y1;
+                const endY = y2;
+                const midY = (startY + endY) / 2;
+                const d = `M ${x2} ${endY} C ${x2} ${midY}, ${x1} ${midY}, ${x1} ${startY}`;
+
+                return (
+                  <path
+                    key={`${edge.fromHash}-${edge.toHash}-${i}`}
+                    d={d}
+                    fill="none"
+                    stroke={isMergeEdge ? '#a78bfa' : colColor}
+                    strokeWidth={isMergeEdge ? 2.6 : 2}
+                    strokeDasharray={isMergeEdge ? '5 3' : undefined}
+                    strokeOpacity={0.9}
+                    markerEnd={isMergeEdge ? 'url(#arrow-merge)' : undefined}
+                  />
+                );
+              })}
+            </svg>
+
+            {/* Positioned 2D Commit Cards */}
+            {commits.map((commit, idx) => {
+              const cx = colCenterX(commit.lane);
+              const cy = rowCenterY(idx);
+              const colColor = columns[commit.lane]?.color ?? '#38bdf8';
+              const isSelected = commit.hash === selectedHash;
+              const linkedPrs = prsByCommit.get(commit.hash) ?? [];
+
+              return (
+                <div
+                  key={commit.hash}
+                  className={`lane-card ${commit.isMerge ? 'lane-card-merge' : ''} ${
+                    isSelected ? 'lane-card-selected' : ''
+                  }`}
+                  style={{
+                    left: cx - CARD_WIDTH / 2,
+                    top: cy - CARD_HEIGHT / 2,
+                    width: CARD_WIDTH,
+                    height: CARD_HEIGHT,
+                    borderLeftColor: colColor,
+                  }}
+                  onClick={() => onSelectCommit(commit)}
+                >
+                  <div className="lane-card-top">
+                    <code className="lane-card-sha">{commit.shortHash}</code>
+                    {commit.isMerge && <span className="gitex-merge-tag">MERGE</span>}
+                    {linkedPrs.slice(0, 1).map((pr) => (
+                      <span
+                        key={pr.id}
+                        className={`gitex-pr-badge gitex-pr-state-${pr.state}`}
+                      >
+                        #{pr.number}
+                      </span>
+                    ))}
+                    <span className="lane-card-time">{formatShortDate(commit.authorDate)}</span>
+                  </div>
+                  <div className="lane-card-subject" title={commit.subject}>
+                    {commit.subject}
+                  </div>
+                  <div className="lane-card-footer">
+                    <span className="lane-card-author">{commit.authorName}</span>
+                    {commit.refs.branches.slice(0, 1).map((b) => (
+                      <span key={b.name} className="lane-card-ref" title={b.name}>
+                        {b.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {hasMore && (
+            <div className="gitex-load-more">
+              <button type="button" className="gitex-btn" onClick={onLoadMore}>
+                Load more commits
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

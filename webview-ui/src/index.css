@@ -971,3 +971,228 @@ body {
 .branch-flow-pill-open .branch-flow-line {
   color: #34d399;
 }
+
+/* =========================================================
+   2D Multi-Column Branch Swimlane Map
+   ========================================================= */
+.swimlane-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.swimlane-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--vscode-panel-border, #333333);
+  background: var(--vscode-editor-background, #1e1e1e);
+  flex-shrink: 0;
+}
+
+.swimlane-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 11px;
+  opacity: 0.85;
+}
+
+.swimlane-zoom {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.swimlane-scroll {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+}
+
+.swimlane-stage {
+  position: relative;
+}
+
+.swimlane-headers {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  background: var(--vscode-editor-background, #1e1e1e);
+  border-bottom: 1px solid var(--vscode-panel-border, #333333);
+}
+
+.swimlane-col-header {
+  flex-shrink: 0;
+  padding: 10px 14px;
+  border-top: 3px solid #38bdf8;
+  border-right: 1px solid var(--vscode-panel-border, #2a2a2a);
+  background: var(--vscode-sideBar-background, #252526);
+}
+
+.swimlane-col-current {
+  background: rgba(56, 189, 248, 0.08);
+}
+
+.swimlane-col-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.swimlane-col-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.swimlane-col-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.swimlane-head-badge {
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.22);
+  color: #7dd3fc;
+  flex-shrink: 0;
+}
+
+.swimlane-col-stats {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.swimlane-pr-count {
+  color: #34d399;
+  font-weight: 600;
+}
+
+.swimlane-canvas {
+  position: relative;
+}
+
+.swimlane-track {
+  position: absolute;
+  top: 0;
+  border-right: 1px dashed rgba(255, 255, 255, 0.05);
+  pointer-events: none;
+}
+
+.swimlane-track-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  opacity: 0.14;
+  transform: translateX(-50%);
+}
+
+.swimlane-svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.swimlane-pr-arrow-group {
+  pointer-events: all;
+}
+
+.lane-card {
+  position: absolute;
+  z-index: 4;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--vscode-panel-border, #3c3c3c);
+  border-left: 3px solid #38bdf8;
+  background: var(--vscode-sideBar-background, #252526);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.lane-card:hover {
+  transform: translateY(-2px);
+  border-color: #38bdf8;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.lane-card-merge {
+  background: rgba(167, 139, 250, 0.1);
+  border-color: rgba(167, 139, 250, 0.45);
+}
+
+.lane-card-selected {
+  border-color: #38bdf8 !important;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+}
+
+.lane-card-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+}
+
+.lane-card-sha {
+  font-family: var(--vscode-editor-font-family, monospace);
+  opacity: 0.8;
+}
+
+.lane-card-time {
+  margin-left: auto;
+  opacity: 0.65;
+}
+
+.lane-card-subject {
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lane-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10px;
+  opacity: 0.72;
+}
+
+.lane-card-author {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lane-card-ref {
+  max-width: 96px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+}
