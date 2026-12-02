@@ -52,11 +52,39 @@ export function SwimlaneMap({
 }: SwimlaneMapProps) {
   const [zoom, setZoom] = useState<number>(1);
   const [tracePath, setTracePath] = useState<boolean>(true);
+  const [compact, setCompact] = useState<boolean>(false);
+  const [namedOnly, setNamedOnly] = useState<boolean>(false);
+  const [focusedLane, setFocusedLane] = useState<number | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const { columns, commits, edges, openPrs, laneByBranch } = data;
+  const { columns: allColumns, commits: allCommits, edges, openPrs, laneByBranch } = data;
+
+  const laneHeight = compact ? 64 : LANE_HEIGHT;
+  const cardHeight = compact ? 44 : CARD_HEIGHT;
+
+  // Filter visible lanes when Named Only or Focus Mode is active
+  const visibleColumns = useMemo(() => {
+    let cols = allColumns;
+    if (namedOnly) {
+      cols = cols.filter((c) => c.lane === 0 || c.hasRealBranch);
+    }
+    if (focusedLane !== null) {
+      cols = cols.filter((c) => c.lane === 0 || c.lane === focusedLane);
+    }
+    return cols;
+  }, [allColumns, namedOnly, focusedLane]);
+
+  const visibleLaneSet = useMemo(() => new Set(visibleColumns.map((c) => c.lane)), [visibleColumns]);
+  const rowIndexByLane = useMemo(() => {
+    const map = new Map<number, number>();
+    visibleColumns.forEach((col, rowIdx) => map.set(col.lane, rowIdx));
+    return map;
+  }, [visibleColumns]);
 
   // Order oldest -> newest from Left -> Right for natural horizontal reading
-  const orderedCommits = useMemo(() => [...commits].reverse(), [commits]);
+  const orderedCommits = useMemo(
+    () => [...allCommits].filter((c) => visibleLaneSet.has(c.lane)).reverse(),
+    [allCommits, visibleLaneSet],
+  );
 
   const indexByHash = useMemo(() => {
     const map = new Map<string, number>();
@@ -65,17 +93,21 @@ export function SwimlaneMap({
   }, [orderedCommits]);
 
   const ancestorSet = useMemo(
-    () => (tracePath && selectedHash ? computeAncestorSet(commits, selectedHash) : new Set<string>()),
-    [commits, selectedHash, tracePath],
+    () =>
+      tracePath && selectedHash ? computeAncestorSet(allCommits, selectedHash) : new Set<string>(),
+    [allCommits, selectedHash, tracePath],
   );
   const isTracing = tracePath && Boolean(selectedHash) && ancestorSet.size > 0;
 
   const prExtraWidth = openPrs.length > 0 ? 180 : 40;
   const canvasWidth = Math.max(orderedCommits.length * STEP_WIDTH + LEFT_PAD * 2 + prExtraWidth, 720);
-  const canvasHeight = Math.max(columns.length * LANE_HEIGHT + TOP_PAD * 2, 260);
+  const canvasHeight = Math.max(visibleColumns.length * laneHeight + TOP_PAD * 2, 220);
 
   const commitCenterX = (idx: number) => LEFT_PAD + idx * STEP_WIDTH + CARD_WIDTH / 2;
-  const laneCenterY = (lane: number) => TOP_PAD + lane * LANE_HEIGHT + LANE_HEIGHT / 2;
+  const laneCenterY = (lane: number) => {
+    const rowIdx = rowIndexByLane.get(lane) ?? 0;
+    return TOP_PAD + rowIdx * laneHeight + laneHeight / 2;
+  };
 
   const scrollToLatest = () => {
     const el = scrollRef.current;
@@ -112,6 +144,32 @@ export function SwimlaneMap({
           <button type="button" className="gitex-btn" onClick={scrollToLatest}>
             Latest ➔
           </button>
+          <button
+            type="button"
+            className={`gitex-btn ${namedOnly ? 'gitex-btn-active' : ''}`}
+            onClick={() => setNamedOnly(!namedOnly)}
+            title="Show only named branches (hide unnamed historical lanes)"
+          >
+            Named Only
+          </button>
+          <button
+            type="button"
+            className={`gitex-btn ${compact ? 'gitex-btn-active' : ''}`}
+            onClick={() => setCompact(!compact)}
+            title="Compact row height to fit more branches on screen"
+          >
+            Compact
+          </button>
+          {focusedLane !== null && (
+            <button
+              type="button"
+              className="gitex-btn gitex-btn-active"
+              onClick={() => setFocusedLane(null)}
+              title="Exit branch focus mode"
+            >
+              Show All Lanes ✕
+            </button>
+          )}
           <button
             type="button"
             className={`gitex-btn ${tracePath ? 'gitex-btn-active' : ''}`}
@@ -152,14 +210,21 @@ export function SwimlaneMap({
               transformOrigin: 'top left',
             }}
           >
-            {columns.map((col) => (
+            {visibleColumns.map((col, rowIdx) => (
               <div
                 key={col.lane}
-                className={`hswim-lane-header ${col.isCurrent ? 'hswim-lane-current' : ''}`}
+                className={`hswim-lane-header ${col.isCurrent ? 'hswim-lane-current' : ''} ${
+                  focusedLane === col.lane ? 'hswim-lane-focused' : ''
+                }`}
                 style={{
-                  top: TOP_PAD + col.lane * LANE_HEIGHT,
-                  height: LANE_HEIGHT,
+                  top: TOP_PAD + rowIdx * laneHeight,
+                  height: laneHeight,
+                  cursor: 'pointer',
                 }}
+                onClick={() =>
+                  setFocusedLane((prev) => (prev === col.lane ? null : col.lane))
+                }
+                title="Click to focus this branch (+ main). Click again to show all."
               >
                 <div className="hswim-lane-title">
                   <span className="swimlane-col-dot" style={{ background: col.color }} />
@@ -168,16 +233,18 @@ export function SwimlaneMap({
                   </span>
                   {col.isCurrent && <span className="swimlane-head-badge">HEAD</span>}
                 </div>
-                <div className="swimlane-col-stats">
-                  <span>{col.commitCount} commits</span>
-                  {col.worktreeFolder && (
-                    <span className="swimlane-wt-badge" title={`Worktree: ${col.worktreeFolder}`}>
-                      🌲 {col.worktreeFolder}
-                    </span>
-                  )}
-                </div>
-                {col.hasRealBranch && (
-                  <div className="swimlane-col-actions">
+                {!compact && (
+                  <div className="swimlane-col-stats">
+                    <span>{col.commitCount} commits</span>
+                    {col.worktreeFolder && (
+                      <span className="swimlane-wt-badge" title={`Worktree: ${col.worktreeFolder}`}>
+                        🌲 {col.worktreeFolder}
+                      </span>
+                    )}
+                  </div>
+                )}
+                {!compact && col.hasRealBranch && (
+                  <div className="swimlane-col-actions" onClick={(e) => e.stopPropagation()}>
                     {col.isCurrent ? (
                       <button
                         type="button"
@@ -222,13 +289,13 @@ export function SwimlaneMap({
             }}
           >
             {/* Background Horizontal Lane Rails */}
-            {columns.map((col) => (
+            {visibleColumns.map((col, rowIdx) => (
               <div
                 key={`hrail-${col.lane}`}
                 className="hswim-track"
                 style={{
-                  top: TOP_PAD + col.lane * LANE_HEIGHT,
-                  height: LANE_HEIGHT,
+                  top: TOP_PAD + rowIdx * laneHeight,
+                  height: laneHeight,
                   width: canvasWidth,
                 }}
               >
@@ -239,7 +306,7 @@ export function SwimlaneMap({
             {/* SVG Edges & Arrows Layer */}
             <svg className="swimlane-svg" width={canvasWidth} height={canvasHeight}>
               <defs>
-                {columns.map((col) => (
+                {allColumns.map((col) => (
                   <marker
                     key={`harrow-${col.lane}`}
                     id={`harrow-lane-${col.lane}`}
@@ -282,7 +349,7 @@ export function SwimlaneMap({
 
                 // Same lane: solid horizontal line in that lane's exact color
                 if (edge.fromLane === edge.toLane) {
-                  const laneColor = columns[edge.fromLane]?.color ?? '#38bdf8';
+                  const laneColor = allColumns[edge.fromLane]?.color ?? '#38bdf8';
                   return (
                     <line
                       key={`${edge.fromHash}-${edge.toHash}-${i}`}
@@ -300,13 +367,13 @@ export function SwimlaneMap({
                 // Cross-lane Fork or Merge: color matches the side-branch lane
                 const isMergeEdge = edge.kind === 'merge';
                 const branchLane = isMergeEdge ? edge.toLane : edge.fromLane;
-                const branchColor = columns[branchLane]?.color ?? '#a78bfa';
+                const branchColor = allColumns[branchLane]?.color ?? '#a78bfa';
 
                 if (isMergeEdge) {
                   // Route merge arrow cleanly into the bottom/top edge of target card so it never collides with horizontal trunk line
                   const fromTop = parentY < childY;
                   const targetX = commitCenterX(childIdx);
-                  const targetY = fromTop ? childY - CARD_HEIGHT / 2 : childY + CARD_HEIGHT / 2;
+                  const targetY = fromTop ? childY - cardHeight / 2 : childY + cardHeight / 2;
                   const ctrlX = targetX;
                   const ctrlY = parentY;
                   const d = `M ${parentX} ${parentY} Q ${ctrlX} ${ctrlY}, ${targetX} ${targetY}`;
@@ -398,8 +465,10 @@ export function SwimlaneMap({
 
               {/* Open PR Arrows on the Right Edge */}
               {openPrs.map((pr, idx) => {
-                const srcLane = laneByBranch.get(pr.sourceBranch) ?? Math.min(1, columns.length - 1);
+                const srcLane =
+                  laneByBranch.get(pr.sourceBranch) ?? Math.min(1, allColumns.length - 1);
                 const dstLane = laneByBranch.get(pr.targetBranch) ?? 0;
+                if (!visibleLaneSet.has(srcLane) || !visibleLaneSet.has(dstLane)) return null;
                 const x = LEFT_PAD + orderedCommits.length * STEP_WIDTH + 30 + idx * 24;
                 const y1 = laneCenterY(srcLane);
                 const y2 = laneCenterY(dstLane);
@@ -449,7 +518,7 @@ export function SwimlaneMap({
             {orderedCommits.map((commit, idx) => {
               const cx = commitCenterX(idx);
               const cy = laneCenterY(commit.lane);
-              const colColor = columns[commit.lane]?.color ?? '#38bdf8';
+              const colColor = allColumns[commit.lane]?.color ?? '#38bdf8';
               const isSelected = commit.hash === selectedHash;
               const isCompare = commit.hash === compareHash;
               const isDimmed = isTracing && !ancestorSet.has(commit.hash) && !isCompare;
@@ -463,9 +532,9 @@ export function SwimlaneMap({
                   } ${isCompare ? 'lane-card-compare' : ''} ${isDimmed ? 'lane-card-dimmed' : ''}`}
                   style={{
                     left: cx - CARD_WIDTH / 2,
-                    top: cy - CARD_HEIGHT / 2,
+                    top: cy - cardHeight / 2,
                     width: CARD_WIDTH,
-                    height: CARD_HEIGHT,
+                    height: cardHeight,
                   }}
                   onClick={(e) => onSelectCommit(commit, e.shiftKey)}
                 >
@@ -494,26 +563,28 @@ export function SwimlaneMap({
                   <div className="lane-card-subject" title={commit.subject}>
                     {commit.subject}
                   </div>
-                  <div className="lane-card-footer">
-                    <span className="lane-card-author">{commit.authorName}</span>
-                    <div className="lane-card-refs">
-                      {commit.refs.branches.slice(0, 1).map((b) => (
-                        <span
-                          key={`${b.isRemote ? 'r' : 'l'}:${b.name}`}
-                          className={`lane-ref-pill ${
-                            b.isCurrent
-                              ? 'lane-ref-head'
-                              : b.isRemote
-                                ? 'lane-ref-remote'
-                                : 'lane-ref-local'
-                          }`}
-                          title={b.name}
-                        >
-                          {b.isCurrent ? `◎ ${b.name}` : b.isRemote ? `☁ ${b.name}` : `⎇ ${b.name}`}
-                        </span>
-                      ))}
+                  {!compact && (
+                    <div className="lane-card-footer">
+                      <span className="lane-card-author">{commit.authorName}</span>
+                      <div className="lane-card-refs">
+                        {commit.refs.branches.slice(0, 1).map((b) => (
+                          <span
+                            key={`${b.isRemote ? 'r' : 'l'}:${b.name}`}
+                            className={`lane-ref-pill ${
+                              b.isCurrent
+                                ? 'lane-ref-head'
+                                : b.isRemote
+                                  ? 'lane-ref-remote'
+                                  : 'lane-ref-local'
+                            }`}
+                            title={b.name}
+                          >
+                            {b.isCurrent ? `◎ ${b.name}` : b.isRemote ? `☁ ${b.name}` : `⎇ ${b.name}`}
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
               );
             })}
