@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="100%" stop-color="#1e293b" />
+    </linearGradient>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#0ea5e9" />
+    </linearGradient>
+    <linearGradient id="violet" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c084fc" />
+      <stop offset="100%" stop-color="#a78bfa" />
+    </linearGradient>
+    <linearGradient id="emerald" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#34d399" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded square background -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bg)" stroke="#334155" stroke-width="8" />
+
+  <!-- Subtle swimlane guide rails -->
+  <line x1="72" y1="156" x2="440" y2="156" stroke="#a78bfa" stroke-opacity="0.14" stroke-width="4" stroke-dasharray="10 10" />
+  <line x1="72" y1="256" x2="440" y2="256" stroke="#38bdf8" stroke-opacity="0.18" stroke-width="4" />
+  <line x1="72" y1="356" x2="440" y2="356" stroke="#34d399" stroke-opacity="0.14" stroke-width="4" stroke-dasharray="10 10" />
+
+  <!-- Upper violet branch (fork -> commit -> merge) -->
+  <path d="M 120 256 C 170 256, 170 156, 224 156 L 288 156 C 342 156, 342 256, 392 256"
+        fill="none" stroke="url(#violet)" stroke-width="18" stroke-linecap="round" />
+
+  <!-- Lower emerald PR flow (fork -> commit -> dashed merge) -->
+  <path d="M 120 256 C 170 256, 170 356, 224 356 L 288 356"
+        fill="none" stroke="url(#emerald)" stroke-width="18" stroke-linecap="round" />
+  <path d="M 288 356 C 342 356, 342 256, 392 256"
+        fill="none" stroke="url(#emerald)" stroke-width="16" stroke-linecap="round" stroke-dasharray="18 18" />
+
+  <!-- Main sky blue trunk -->
+  <line x1="120" y1="256" x2="392" y2="256" stroke="url(#sky)" stroke-width="20" stroke-linecap="round" />
+
+  <!-- Nodes -->
+  <!-- Start node -->
+  <circle cx="120" cy="256" r="28" fill="#0f172a" stroke="#38bdf8" stroke-width="14" />
+
+  <!-- Violet branch node -->
+  <circle cx="256" cy="156" r="26" fill="#0f172a" stroke="#a78bfa" stroke-width="14" />
+
+  <!-- Emerald PR node -->
+  <circle cx="256" cy="356" r="26" fill="#0f172a" stroke="#34d399" stroke-width="14" />
+
+  <!-- Merge target node (glowing) -->
+  <circle cx="392" cy="256" r="42" fill="#38bdf8" fill-opacity="0.18" />
+  <circle cx="392" cy="256" r="28" fill="#38bdf8" stroke="#e0f2fe" stroke-width="8" />
+</svg>
