@@ -15,37 +15,49 @@ export function activate(context: vscode.ExtensionContext) {
     GitexPanel.createOrShow(context);
   });
 
-  const statusBarItem = vscode.window.createStatusBarItem(
-    vscode.StatusBarAlignment.Right,
-    1000,
-  );
-  statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
-  statusBarItem.color = new vscode.ThemeColor('statusBarItem.warningForeground');
-  statusBarItem.command = 'gitex.openGraph';
-  statusBarItem.text = '$(git-branch) Gitex';
-  statusBarItem.show();
+  const bg = new vscode.ThemeColor('statusBarItem.warningBackground');
+  const fg = new vscode.ThemeColor('statusBarItem.warningForeground');
+
+  // Grouped Gitex Status Bar items (Right side, adjacent priorities 1001 & 1000)
+  const brandItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 1001);
+  brandItem.backgroundColor = bg;
+  brandItem.color = fg;
+  brandItem.command = 'gitex.openGraph';
+  brandItem.text = '$(git-branch) Gitex';
+  brandItem.tooltip = 'Open Gitex 2D Visual Git & PR Flow (Cmd+Alt+G)';
+  brandItem.show();
+
+  const branchItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 1000);
+  branchItem.backgroundColor = bg;
+  branchItem.color = fg;
+  branchItem.command = 'gitex.openGraph';
+  branchItem.text = '$(source-control) —';
+  branchItem.show();
 
   const updateStatusBar = async () => {
     const folder = vscode.workspace.workspaceFolders?.[0];
     if (!folder) {
-      statusBarItem.text = '$(git-branch) Gitex';
-      statusBarItem.tooltip = 'Open Gitex 2D Visual Git & PR Flow (Cmd+Alt+G)';
+      branchItem.hide();
       return;
     }
 
     try {
       const repoPath = await gitService.getRepoRoot(folder.uri.fsPath);
-      const branch = await gitService.getCurrentBranch(repoPath);
+      const [branch, worktrees] = await Promise.all([
+        gitService.getCurrentBranch(repoPath),
+        gitService.getWorktrees(repoPath),
+      ]);
       const repoName = gitService.getRepoDisplayName(repoPath);
       const label = branch ?? 'HEAD (detached)';
+      const wtSuffix = worktrees.length > 1 ? ` · ${worktrees.length} wt` : '';
 
-      statusBarItem.text = `$(git-branch) Gitex · ${label}`;
-      statusBarItem.tooltip = new vscode.MarkdownString(
-        `**Gitex — Visual Git & PR Flow**\n\nRepo: \`${repoName}\`  \nBranch: \`${label}\`\n\nClick to open 2D Swimlane Map (\`Cmd+Alt+G\`)`,
+      branchItem.text = `$(source-control) ${label}${wtSuffix}`;
+      branchItem.tooltip = new vscode.MarkdownString(
+        `**Gitex Active Repository**\n\nRepo: \`${repoName}\`  \nBranch: \`${label}\`  \nWorktrees: \`${worktrees.length}\`\n\nClick to open 2D Swimlane Map (\`Cmd+Alt+G\`)`,
       );
+      branchItem.show();
     } catch {
-      statusBarItem.text = '$(git-branch) Gitex';
-      statusBarItem.tooltip = 'Open Gitex 2D Visual Git & PR Flow (Cmd+Alt+G)';
+      branchItem.hide();
     }
   };
 
@@ -61,7 +73,8 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     contentProvider,
     openGraphCmd,
-    statusBarItem,
+    brandItem,
+    branchItem,
     headWatcher,
     folderSub,
   );
