@@ -16,11 +16,11 @@ export function activate(context: vscode.ExtensionContext) {
   });
 
   const statusBarItem = vscode.window.createStatusBarItem(
-    vscode.StatusBarAlignment.Left,
-    100,
+    vscode.StatusBarAlignment.Right,
+    1000,
   );
-  statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.prominentBackground');
-  statusBarItem.color = new vscode.ThemeColor('statusBarItem.prominentForeground');
+  statusBarItem.backgroundColor = new vscode.ThemeColor('statusBarItem.warningBackground');
+  statusBarItem.color = new vscode.ThemeColor('statusBarItem.warningForeground');
   statusBarItem.command = 'gitex.openGraph';
   statusBarItem.text = '$(git-branch) Gitex';
   statusBarItem.show();
