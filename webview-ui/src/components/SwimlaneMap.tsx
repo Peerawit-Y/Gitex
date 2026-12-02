@@ -109,6 +109,16 @@ export function SwimlaneMap({
     return TOP_PAD + rowIdx * laneHeight + laneHeight / 2;
   };
 
+  const clampZoom = (value: number) => Math.min(2, Math.max(0.3, Math.round(value * 100) / 100));
+
+  const handleWheelZoom = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();
+      const delta = -e.deltaY * 0.002;
+      setZoom((prev) => clampZoom(prev + delta));
+    }
+  };
+
   const scrollToLatest = () => {
     const el = scrollRef.current;
     if (el) {
@@ -178,21 +188,45 @@ export function SwimlaneMap({
           >
             Path Tracer
           </button>
-          {[0.8, 1, 1.15].map((z) => (
-            <button
-              key={z}
-              type="button"
-              className={`gitex-btn ${zoom === z ? 'gitex-btn-active' : ''}`}
-              onClick={() => setZoom(z)}
-            >
-              {Math.round(z * 100)}%
-            </button>
-          ))}
+          <button
+            type="button"
+            className="gitex-btn"
+            onClick={() => setZoom((z) => clampZoom(z - 0.15))}
+            title="Zoom out"
+          >
+            −
+          </button>
+          <input
+            type="range"
+            min={30}
+            max={200}
+            step={5}
+            value={Math.round(zoom * 100)}
+            onChange={(e) => setZoom(clampZoom(Number(e.target.value) / 100))}
+            style={{ width: 84, accentColor: '#38bdf8', cursor: 'pointer' }}
+            title="Free zoom (30% - 200%) · Tip: Cmd/Ctrl + Scroll or Pinch"
+          />
+          <button
+            type="button"
+            className="gitex-btn"
+            onClick={() => setZoom((z) => clampZoom(z + 0.15))}
+            title="Zoom in"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            className="gitex-btn"
+            onClick={() => setZoom(1)}
+            title="Reset zoom to 100%"
+          >
+            {Math.round(zoom * 100)}%
+          </button>
         </div>
       </div>
 
       {/* Horizontal Scrollable 2D Swimlane */}
-      <div className="hswim-scroll" ref={scrollRef}>
+      <div className="hswim-scroll" ref={scrollRef} onWheel={handleWheelZoom}>
         <div
           className="hswim-stage"
           style={{
