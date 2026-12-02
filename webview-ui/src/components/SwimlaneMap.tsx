@@ -310,8 +310,9 @@ export function SwimlaneMap({
                   const ctrlX = targetX;
                   const ctrlY = parentY;
                   const d = `M ${parentX} ${parentY} Q ${ctrlX} ${ctrlY}, ${targetX} ${targetY}`;
-                  const labelX = (parentX + targetX) / 2 + 12;
-                  const labelY = (parentY + targetY) / 2;
+                  // Exact midpoint of quadratic Bezier Q(P0, P1, P2) at t = 0.5
+                  const labelX = 0.25 * parentX + 0.5 * ctrlX + 0.25 * targetX;
+                  const labelY = 0.25 * parentY + 0.5 * ctrlY + 0.25 * targetY;
 
                   return (
                     <g key={`${edge.fromHash}-${edge.toHash}-${i}`}>
