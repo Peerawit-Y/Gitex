@@ -97,10 +97,11 @@ export function SwimlaneMap({
       {/* Controls & Color Legend */}
       <div className="swimlane-controls">
         <div className="swimlane-legend">
-          <span className="legend-chip legend-trunk">━ Branch Line</span>
+          <span className="legend-chip legend-trunk">━━ Commit</span>
+          <span className="legend-chip" style={{ color: '#60a5fa' }}>╰━ Branch (Fork)</span>
           <span className="legend-chip legend-merge">┄▶ Merge</span>
+          <span className="legend-chip" style={{ color: '#facc15' }}>◆ Squash</span>
           <span className="legend-chip legend-open">┄▶ Open PR</span>
-          <span className="swimlane-hint">Oldest ➔ Newest · Shift+Click 2 cards to compare</span>
         </div>
         <div className="swimlane-zoom">
           {hasMore && (
@@ -300,22 +301,97 @@ export function SwimlaneMap({
                 const isMergeEdge = edge.kind === 'merge';
                 const branchLane = isMergeEdge ? edge.toLane : edge.fromLane;
                 const branchColor = columns[branchLane]?.color ?? '#a78bfa';
+
+                if (isMergeEdge) {
+                  // Route merge arrow cleanly into the bottom/top edge of target card so it never collides with horizontal trunk line
+                  const fromTop = parentY < childY;
+                  const targetX = commitCenterX(childIdx);
+                  const targetY = fromTop ? childY - CARD_HEIGHT / 2 : childY + CARD_HEIGHT / 2;
+                  const ctrlX = targetX;
+                  const ctrlY = parentY;
+                  const d = `M ${parentX} ${parentY} Q ${ctrlX} ${ctrlY}, ${targetX} ${targetY}`;
+                  const labelX = (parentX + targetX) / 2 + 12;
+                  const labelY = (parentY + targetY) / 2;
+
+                  return (
+                    <g key={`${edge.fromHash}-${edge.toHash}-${i}`}>
+                      <path
+                        d={d}
+                        fill="none"
+                        stroke={branchColor}
+                        strokeWidth={edgeInTrace && isTracing ? 3.2 : 2.4}
+                        strokeDasharray="6 3"
+                        strokeOpacity={edgeInTrace ? 0.95 : 0.12}
+                        markerEnd={edgeInTrace ? `url(#harrow-lane-${branchLane})` : undefined}
+                      />
+                      {edgeInTrace && (
+                        <>
+                          <rect
+                            x={labelX - 22}
+                            y={labelY - 8}
+                            width={44}
+                            height={16}
+                            rx={8}
+                            fill="#1e1e1e"
+                            stroke={branchColor}
+                            strokeWidth={1}
+                          />
+                          <text
+                            x={labelX}
+                            y={labelY + 3}
+                            textAnchor="middle"
+                            fill={branchColor}
+                            fontSize="9"
+                            fontWeight="700"
+                          >
+                            Merge
+                          </text>
+                        </>
+                      )}
+                    </g>
+                  );
+                }
+
+                // Fork / Branch-off curve
                 const midX = (parentX + childX) / 2;
                 const d = `M ${parentX} ${parentY} C ${midX} ${parentY}, ${midX} ${childY}, ${childX} ${childY}`;
+                const labelX = midX;
+                const labelY = (parentY + childY) / 2;
 
                 return (
-                  <path
-                    key={`${edge.fromHash}-${edge.toHash}-${i}`}
-                    d={d}
-                    fill="none"
-                    stroke={branchColor}
-                    strokeWidth={edgeInTrace && isTracing ? 3.2 : 2.5}
-                    strokeDasharray={isMergeEdge ? '6 3' : undefined}
-                    strokeOpacity={edgeInTrace ? 0.95 : 0.12}
-                    markerEnd={
-                      isMergeEdge && edgeInTrace ? `url(#harrow-lane-${branchLane})` : undefined
-                    }
-                  />
+                  <g key={`${edge.fromHash}-${edge.toHash}-${i}`}>
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={branchColor}
+                      strokeWidth={edgeInTrace && isTracing ? 3.2 : 2.4}
+                      strokeOpacity={edgeInTrace ? 0.92 : 0.12}
+                    />
+                    {edgeInTrace && (
+                      <>
+                        <rect
+                          x={labelX - 24}
+                          y={labelY - 8}
+                          width={48}
+                          height={16}
+                          rx={8}
+                          fill="#1e1e1e"
+                          stroke={branchColor}
+                          strokeWidth={1}
+                        />
+                        <text
+                          x={labelX}
+                          y={labelY + 3}
+                          textAnchor="middle"
+                          fill={branchColor}
+                          fontSize="9"
+                          fontWeight="700"
+                        >
+                          Branch
+                        </text>
+                      </>
+                    )}
+                  </g>
                 );
               })}
 
@@ -396,6 +472,14 @@ export function SwimlaneMap({
                     <span className="swimlane-col-dot" style={{ background: colColor }} />
                     <code className="lane-card-sha">{commit.shortHash}</code>
                     {commit.isMerge && <span className="gitex-merge-tag">MERGE</span>}
+                    {!commit.isMerge && /\(#\d+\)\s*$/.test(commit.subject) && (
+                      <span
+                        className="gitex-merge-tag"
+                        style={{ background: 'rgba(250, 204, 21, 0.2)', color: '#fde047' }}
+                      >
+                        SQUASH
+                      </span>
+                    )}
                     {linkedPrs.slice(0, 1).map((pr) => (
                       <span
                         key={pr.id}
