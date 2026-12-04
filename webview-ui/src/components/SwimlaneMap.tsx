@@ -55,6 +55,9 @@ export function SwimlaneMap({
   const [compact, setCompact] = useState<boolean>(false);
   const [namedOnly, setNamedOnly] = useState<boolean>(false);
   const [focusedLane, setFocusedLane] = useState<number | null>(null);
+  const [isPanning, setIsPanning] = useState<boolean>(false);
+  const [toast, setToast] = useState<string | null>(null);
+  const panStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const { columns: allColumns, commits: allCommits, edges, openPrs, laneByBranch } = data;
 
@@ -118,6 +121,64 @@ export function SwimlaneMap({
       setZoom((prev) => clampZoom(prev + delta));
     }
   };
+
+  const handlePanStart = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.closest('.lane-card, .hswim-lane-header, button, input, .swimlane-pr-arrow-group')) {
+      return;
+    }
+    const el = scrollRef.current;
+    if (!el) return;
+    setIsPanning(true);
+    panStart.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop };
+  };
+
+  const handlePanMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isPanning || !panStart.current || !scrollRef.current) return;
+    const dx = e.clientX - panStart.current.x;
+    const dy = e.clientY - panStart.current.y;
+    scrollRef.current.scrollLeft = panStart.current.left - dx;
+    scrollRef.current.scrollTop = panStart.current.top - dy;
+  };
+
+  const handlePanEnd = () => {
+    setIsPanning(false);
+    panStart.current = null;
+  };
+
+  const handleCopySha = (e: React.MouseEvent, commit: CommitNode) => {
+    e.stopPropagation();
+    void navigator.clipboard?.writeText(commit.hash);
+    setToast(`Copied ${commit.shortHash} ✓`);
+    setTimeout(() => setToast((cur) => (cur === `Copied ${commit.shortHash} ✓` ? null : cur)), 1600);
+  };
+
+  // Keyboard navigation: Left/Right to step commits, +/-/0 for zoom
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+
+      if (e.key === '=' || e.key === '+') {
+        setZoom((z) => clampZoom(z + 0.15));
+      } else if (e.key === '-') {
+        setZoom((z) => clampZoom(z - 0.15));
+      } else if (e.key === '0') {
+        setZoom(1);
+      } else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && orderedCommits.length > 0) {
+        e.preventDefault();
+        const curIdx = selectedHash ? (indexByHash.get(selectedHash) ?? orderedCommits.length - 1) : orderedCommits.length - 1;
+        const nextIdx =
+          e.key === 'ArrowRight'
+            ? Math.min(orderedCommits.length - 1, curIdx + 1)
+            : Math.max(0, curIdx - 1);
+        onSelectCommit(orderedCommits[nextIdx], false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [orderedCommits, selectedHash, indexByHash, onSelectCommit]);
 
   const scrollToLatest = () => {
     const el = scrollRef.current;
@@ -225,8 +286,16 @@ export function SwimlaneMap({
         </div>
       </div>
 
-      {/* Horizontal Scrollable 2D Swimlane */}
-      <div className="hswim-scroll" ref={scrollRef} onWheel={handleWheelZoom}>
+      {/* Horizontal Scrollable 2D Swimlane (Drag-to-Pan + Pinch Zoom) */}
+      <div
+        className={`hswim-scroll ${isPanning ? 'hswim-panning' : ''}`}
+        ref={scrollRef}
+        onWheel={handleWheelZoom}
+        onMouseDown={handlePanStart}
+        onMouseMove={handlePanMove}
+        onMouseUp={handlePanEnd}
+        onMouseLeave={handlePanEnd}
+      >
         <div
           className="hswim-stage"
           style={{
@@ -420,6 +489,7 @@ export function SwimlaneMap({
                       <path
                         d={d}
                         fill="none"
+                        className={edgeInTrace && isTracing ? 'gitex-flow-anim' : undefined}
                         stroke={branchColor}
                         strokeWidth={edgeInTrace && isTracing ? 3.2 : 2.4}
                         strokeDasharray="6 3"
@@ -518,6 +588,7 @@ export function SwimlaneMap({
                     <path
                       d={`M ${x} ${y1} Q ${x + 36} ${midY}, ${x} ${y2}`}
                       fill="none"
+                      className="gitex-flow-anim"
                       stroke="#34d399"
                       strokeWidth={2.5}
                       strokeDasharray="6 4"
@@ -574,7 +645,13 @@ export function SwimlaneMap({
                 >
                   <div className="lane-card-top">
                     <span className="swimlane-col-dot" style={{ background: colColor }} />
-                    <code className="lane-card-sha">{commit.shortHash}</code>
+                    <code
+                      className="lane-card-sha lane-card-sha-copy"
+                      onClick={(e) => handleCopySha(e, commit)}
+                      title="Click to copy full SHA"
+                    >
+                      {commit.shortHash}
+                    </code>
                     {commit.isMerge && <span className="gitex-merge-tag">MERGE</span>}
                     {!commit.isMerge && /\(#\d+\)\s*$/.test(commit.subject) && (
                       <span
@@ -625,6 +702,8 @@ export function SwimlaneMap({
           </div>
         </div>
       </div>
+
+      {toast && <div className="gitex-toast">{toast}</div>}
     </div>
   );
 }
