@@ -40,15 +40,10 @@ Open Gitex from anywhere in your IDE:
 
 ---
 
-
 Press **F5** in VS Code to launch the Extension Development Host.
 
 ### Packaging & Publishing
 
-```bash
-npx @vscode/vsce package --no-dependencies
-npx ovsx publish gitex-<version>.vsix -p <OPEN_VSX_TOKEN>
-```
 
 ---
 
