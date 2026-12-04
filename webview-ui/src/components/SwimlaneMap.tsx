@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CommitNode, PullRequestNode } from '../../../shared/protocol';
 import { computeAncestorSet, type SwimlaneData } from '../utils/swimlaneBuilder';
+import { GitPet, type PetSpecies } from './GitPet';
 
 const SIDEBAR_WIDTH = 190;
 const LANE_HEIGHT = 104;
@@ -57,6 +58,8 @@ export function SwimlaneMap({
   const [focusedLane, setFocusedLane] = useState<number | null>(null);
   const [isPanning, setIsPanning] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
+  const [petEnabled, setPetEnabled] = useState<boolean>(true);
+  const [petSpecies, setPetSpecies] = useState<PetSpecies>('cat');
   const panStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const { columns: allColumns, commits: allCommits, edges, openPrs, laneByBranch } = data;
@@ -215,6 +218,26 @@ export function SwimlaneMap({
           <button type="button" className="gitex-btn" onClick={scrollToLatest}>
             Latest ➔
           </button>
+          <button
+            type="button"
+            className={`gitex-btn ${petEnabled ? 'gitex-btn-active' : ''}`}
+            onClick={() => setPetEnabled(!petEnabled)}
+            title="Toggle Git Pet companion on main branch"
+          >
+            🐾 Pet
+          </button>
+          {petEnabled && (
+            <button
+              type="button"
+              className="gitex-btn"
+              onClick={() =>
+                setPetSpecies((s) => (s === 'cat' ? 'dog' : s === 'dog' ? 'fox' : 'cat'))
+              }
+              title="Switch pet (Cat / Dog / Fox)"
+            >
+              {petSpecies === 'cat' ? '🐱' : petSpecies === 'dog' ? '🐶' : '🦊'}
+            </button>
+          )}
           <button
             type="button"
             className={`gitex-btn ${namedOnly ? 'gitex-btn-active' : ''}`}
@@ -618,6 +641,17 @@ export function SwimlaneMap({
                 );
               })}
             </svg>
+
+            {/* Git Pet walking along the main branch rail */}
+            {petEnabled && orderedCommits.length > 0 && (
+              <GitPet
+                species={petSpecies}
+                trackY={laneCenterY(0)}
+                maxX={canvasWidth}
+                latestCommitHash={orderedCommits[orderedCommits.length - 1]?.hash ?? null}
+                latestIsMerge={Boolean(orderedCommits[orderedCommits.length - 1]?.isMerge)}
+              />
+            )}
 
             {/* Horizontal Commit Cards */}
             {orderedCommits.map((commit, idx) => {

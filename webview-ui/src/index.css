@@ -1425,3 +1425,59 @@ body {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
+
+/* Git Pet Companion */
+.gitex-pet {
+  position: absolute;
+  z-index: 8;
+  cursor: pointer;
+  transition: left 0.45s linear, top 0.2s ease;
+  user-select: none;
+}
+
+.gitex-pet-walk .gitex-pet-sprite {
+  animation: gitex-pet-bob 0.45s ease-in-out infinite alternate;
+}
+
+.gitex-pet-jump .gitex-pet-sprite {
+  animation: gitex-pet-hop 0.35s ease-in-out infinite alternate;
+}
+
+.gitex-pet-nap .gitex-pet-sprite {
+  opacity: 0.85;
+  transform: translateY(3px);
+}
+
+@keyframes gitex-pet-bob {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 -3px;
+  }
+}
+
+@keyframes gitex-pet-hop {
+  from {
+    translate: 0 0;
+  }
+  to {
+    translate: 0 -12px;
+  }
+}
+
+.gitex-pet-bubble {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #0f172a;
+  border: 1px solid #38bdf8;
+  color: #e0f2fe;
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
