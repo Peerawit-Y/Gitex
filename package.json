@@ -2,8 +2,8 @@
   "name": "gitex",
   "displayName": "Gitex — Visual Git & PR Flow",
   "description": "Visual Git graph and PR/MR flow overlay for VS Code (GitHub, GitLab, Bitbucket).",
-  "version": "0.0.12",
-  "license": "MIT",
+  "version": "0.0.13",
+  "license": "SEE LICENSE IN LICENSE",
   "icon": "media/icon.png",
   "publisher": "peerawit-y",
   "repository": {
