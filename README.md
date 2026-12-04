@@ -40,14 +40,6 @@ Open Gitex from anywhere in your IDE:
 
 ---
 
-## Development
-
-```bash
-pnpm install
-pnpm run typecheck
-pnpm run test
-pnpm run build
-```
 
 Press **F5** in VS Code to launch the Extension Development Host.
 
