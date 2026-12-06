@@ -18,8 +18,8 @@
     </linearGradient>
   </defs>
 
-  <!-- Rounded square background -->
-  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bg)" stroke="#334155" stroke-width="8" />
+  <!-- Full-bleed square background (no white corners) -->
+  <rect x="0" y="0" width="512" height="512" fill="url(#bg)" />
 
   <!-- Subtle swimlane guide rails -->
   <line x1="72" y1="156" x2="440" y2="156" stroke="#a78bfa" stroke-opacity="0.14" stroke-width="4" stroke-dasharray="10 10" />
