@@ -362,6 +362,22 @@ export function SwimlaneMap({
                 {!compact && (
                   <div className="swimlane-col-stats">
                     <span>{col.commitCount} commits</span>
+                    {(col.ahead ?? 0) > 0 && (
+                      <span
+                        className="swimlane-ahead-badge"
+                        title={`${col.ahead} commit(s) ahead`}
+                      >
+                        ↑{col.ahead}
+                      </span>
+                    )}
+                    {(col.behind ?? 0) > 0 && (
+                      <span
+                        className="swimlane-behind-badge"
+                        title={`${col.behind} commit(s) behind — consider merging/rebasing`}
+                      >
+                        ↓{col.behind}
+                      </span>
+                    )}
                     {col.worktreeFolder && (
                       <span className="swimlane-wt-badge" title={`Worktree: ${col.worktreeFolder}`}>
                         🌲 {col.worktreeFolder}

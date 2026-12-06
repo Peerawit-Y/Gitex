@@ -20,6 +20,8 @@ export interface SwimlaneColumn {
   openPrCount: number;
   worktreeFolder?: string;
   hasRealBranch: boolean;
+  ahead?: number;
+  behind?: number;
 }
 
 export interface SwimlaneData {
@@ -110,6 +112,9 @@ export function buildSwimlaneData(
     ).length;
 
     const wt = wtByBranch.get(name);
+    const matchedLocalBranch = laneCommits
+      .flatMap((c) => c.refs.branches)
+      .find((b) => !b.isRemote && b.name === name);
 
     columns.push({
       lane,
@@ -120,6 +125,8 @@ export function buildSwimlaneData(
       openPrCount,
       worktreeFolder: wt && !wt.isMain ? wt.folderName : undefined,
       hasRealBranch,
+      ahead: matchedLocalBranch?.ahead,
+      behind: matchedLocalBranch?.behind,
     });
   }
 

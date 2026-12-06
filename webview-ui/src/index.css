@@ -1481,3 +1481,21 @@ body {
   font-weight: 700;
   pointer-events: none;
 }
+
+.swimlane-ahead-badge {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.swimlane-behind-badge {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(251, 146, 60, 0.2);
+  color: #fdba74;
+  font-size: 10px;
+  font-weight: 700;
+}

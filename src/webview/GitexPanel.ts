@@ -157,7 +157,8 @@ export class GitexPanel {
         this.gitService.getCommits(repoPath, 200, skip),
       ]);
 
-      const withRefs = this.gitService.attachRefs(logResult.commits, branches, tags);
+      const enrichedBranches = await this.gitService.enrichBranchesAheadBehind(repoPath, branches);
+      const withRefs = this.gitService.attachRefs(logResult.commits, enrichedBranches, tags);
       const { commits, edges } = computeGraphLayout(withRefs);
 
       const remoteInfo = remoteUrl ? parseRemoteUrl(remoteUrl) : null;

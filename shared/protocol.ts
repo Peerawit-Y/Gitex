@@ -6,6 +6,8 @@ export interface BranchRef {
   isCurrent: boolean;
   commitHash: string;
   upstream?: string;
+  ahead?: number;
+  behind?: number;
 }
 
 export interface TagRef {

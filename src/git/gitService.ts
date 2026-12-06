@@ -301,4 +301,42 @@ export class GitService {
   async mergeBranch(repoPath: string, branch: string): Promise<void> {
     await runGit(repoPath, ['merge', branch]);
   }
+
+  async enrichBranchesAheadBehind(repoPath: string, branches: BranchRef[]): Promise<BranchRef[]> {
+    const localBranches = branches.filter((b) => !b.isRemote);
+    const baseBranch =
+      localBranches.find((b) => b.name === 'main')?.name ??
+      localBranches.find((b) => b.name === 'master')?.name ??
+      localBranches.find((b) => b.isCurrent)?.name;
+
+    if (!baseBranch) return branches;
+
+    const counts = new Map<string, { ahead: number; behind: number }>();
+    await Promise.all(
+      localBranches.slice(0, 20).map(async (b) => {
+        const target = b.name === baseBranch ? b.upstream : baseBranch;
+        if (!target) return;
+        try {
+          const out = await runGit(repoPath, [
+            'rev-list',
+            '--left-right',
+            '--count',
+            `${target}...${b.name}`,
+          ]);
+          const [behindStr, aheadStr] = out.trim().split(/\s+/);
+          const behind = Number(behindStr) || 0;
+          const ahead = Number(aheadStr) || 0;
+          counts.set(b.name, { ahead, behind });
+        } catch {
+          // Ignore branches with unrelated histories or missing upstream
+        }
+      }),
+    );
+
+    return branches.map((b) => {
+      if (b.isRemote) return b;
+      const c = counts.get(b.name);
+      return c ? { ...b, ahead: c.ahead, behind: c.behind } : b;
+    });
+  }
 }
