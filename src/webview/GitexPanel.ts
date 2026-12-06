@@ -70,6 +70,23 @@ export class GitexPanel {
       null,
       this.disposables,
     );
+    vscode.workspace.onDidChangeConfiguration(
+      (e) => {
+        if (e.affectsConfiguration('gitex.pet')) {
+          this.postMessage({ type: 'settings:pet', payload: this.readPetSettings() });
+        }
+      },
+      null,
+      this.disposables,
+    );
+  }
+
+  private readPetSettings(): { enabled: boolean; species: 'cat' | 'dog' | 'fox' } {
+    const cfg = vscode.workspace.getConfiguration('gitex');
+    return {
+      enabled: cfg.get<boolean>('pet.enabled', true),
+      species: cfg.get<'cat' | 'dog' | 'fox'>('pet.species', 'cat'),
+    };
   }
 
   private postMessage(message: HostToWebviewMessage) {
@@ -91,6 +108,45 @@ export class GitexPanel {
       case 'commit:select':
         await this.loadCommitDetails(message.hash);
         break;
+      case 'commit:createBranch': {
+        const name = await vscode.window.showInputBox({
+          title: `Create Branch from ${message.hash.slice(0, 7)}`,
+          prompt: 'Enter new branch name',
+          placeHolder: 'feat/my-branch',
+        });
+        if (name?.trim()) {
+          await this.runBranchAction(`Create branch ${name.trim()}`, async (repo) => {
+            await this.gitService.createBranchAt(repo, name.trim(), message.hash);
+          });
+        }
+        break;
+      }
+      case 'commit:cherryPick': {
+        const ok = await vscode.window.showWarningMessage(
+          `Cherry-pick commit ${message.hash.slice(0, 7)} onto current branch?`,
+          { modal: true },
+          'Cherry-Pick',
+        );
+        if (ok === 'Cherry-Pick') {
+          await this.runBranchAction(`Cherry-pick ${message.hash.slice(0, 7)}`, async (repo) => {
+            await this.gitService.cherryPickCommit(repo, message.hash);
+          });
+        }
+        break;
+      }
+      case 'commit:revert': {
+        const ok = await vscode.window.showWarningMessage(
+          `Revert commit ${message.hash.slice(0, 7)}?`,
+          { modal: true },
+          'Revert',
+        );
+        if (ok === 'Revert') {
+          await this.runBranchAction(`Revert ${message.hash.slice(0, 7)}`, async (repo) => {
+            await this.gitService.revertCommit(repo, message.hash);
+          });
+        }
+        break;
+      }
       case 'commits:compare':
         await this.compareCommits(message.fromHash, message.toHash);
         break;
@@ -148,14 +204,16 @@ export class GitexPanel {
       this.currentRepoPath = repoPath;
       this.ensureGitWatcher(repoPath);
 
-      const [currentBranch, remoteUrl, worktrees, branches, tags, logResult] = await Promise.all([
-        this.gitService.getCurrentBranch(repoPath),
-        this.gitService.getRemoteUrl(repoPath),
-        this.gitService.getWorktrees(repoPath),
-        this.gitService.getBranches(repoPath),
-        this.gitService.getTags(repoPath),
-        this.gitService.getCommits(repoPath, 200, skip),
-      ]);
+      const [currentBranch, remoteUrl, worktrees, uncommittedFiles, branches, tags, logResult] =
+        await Promise.all([
+          this.gitService.getCurrentBranch(repoPath),
+          this.gitService.getRemoteUrl(repoPath),
+          this.gitService.getWorktrees(repoPath),
+          this.gitService.getUncommittedFiles(repoPath),
+          this.gitService.getBranches(repoPath),
+          this.gitService.getTags(repoPath),
+          this.gitService.getCommits(repoPath, 200, skip),
+        ]);
 
       const enrichedBranches = await this.gitService.enrichBranchesAheadBehind(repoPath, branches);
       const withRefs = this.gitService.attachRefs(logResult.commits, enrichedBranches, tags);
@@ -163,6 +221,7 @@ export class GitexPanel {
 
       const remoteInfo = remoteUrl ? parseRemoteUrl(remoteUrl) : null;
       const platform: GitPlatform | null = remoteInfo?.platform ?? null;
+      const petSettings = this.readPetSettings();
 
       // 1. Send local Git graph immediately so UI renders in milliseconds
       this.postMessage({
@@ -175,6 +234,8 @@ export class GitexPanel {
           platform,
           authRequired: false,
           worktrees,
+          uncommittedFiles,
+          petSettings,
           commits,
           edges,
           pullRequests: [],
@@ -201,6 +262,8 @@ export class GitexPanel {
                   platform,
                   authRequired: prResult.authRequired,
                   worktrees,
+                  uncommittedFiles,
+                  petSettings: this.readPetSettings(),
                   commits,
                   edges,
                   pullRequests,

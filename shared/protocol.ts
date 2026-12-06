@@ -103,6 +103,11 @@ export interface GraphSnapshot {
   platform: GitPlatform | null;
   authRequired: boolean;
   worktrees: WorktreeInfo[];
+  uncommittedFiles: CommitFileChange[];
+  petSettings: {
+    enabled: boolean;
+    species: 'cat' | 'dog' | 'fox';
+  };
   commits: CommitNode[];
   edges: GraphEdge[];
   pullRequests: PullRequestNode[];
@@ -114,6 +119,9 @@ export type WebviewToHostMessage =
   | { type: 'graph:refresh' }
   | { type: 'graph:loadMore'; skip: number }
   | { type: 'commit:select'; hash: string }
+  | { type: 'commit:createBranch'; hash: string }
+  | { type: 'commit:cherryPick'; hash: string }
+  | { type: 'commit:revert'; hash: string }
   | { type: 'commits:compare'; fromHash: string; toHash: string }
   | { type: 'file:openDiff'; leftRef: string; rightRef: string; filePath: string; oldPath?: string }
   | { type: 'branch:checkout'; branch: string }
@@ -126,5 +134,6 @@ export type HostToWebviewMessage =
   | { type: 'graph:data'; payload: GraphSnapshot; append?: boolean }
   | { type: 'commit:details'; payload: CommitDetails }
   | { type: 'commits:compareResult'; payload: CompareResult }
+  | { type: 'settings:pet'; payload: { enabled: boolean; species: 'cat' | 'dog' | 'fox' } }
   | { type: 'graph:error'; message: string }
   | { type: 'graph:loading'; loading: boolean };

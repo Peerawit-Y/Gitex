@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CommitNode, PullRequestNode } from '../../../shared/protocol';
+import type { CommitFileChange, CommitNode, PullRequestNode } from '../../../shared/protocol';
 import { computeAncestorSet, type SwimlaneData } from '../utils/swimlaneBuilder';
 import { GitPet, type PetSpecies } from './GitPet';
 
@@ -14,9 +14,14 @@ const TOP_PAD = 20;
 interface SwimlaneMapProps {
   data: SwimlaneData;
   prsByCommit: Map<string, PullRequestNode[]>;
+  uncommittedFiles: CommitFileChange[];
+  petSettings: { enabled: boolean; species: PetSpecies };
   selectedHash: string | null;
   compareHash: string | null;
   onSelectCommit: (commit: CommitNode, shiftKey: boolean) => void;
+  onCreateBranch: (hash: string) => void;
+  onCherryPick: (hash: string) => void;
+  onRevertCommit: (hash: string) => void;
   onCheckoutBranch: (branch: string) => void;
   onPullBranch: () => void;
   onMergeBranch: (branch: string) => void;
@@ -41,9 +46,14 @@ function formatShortDate(iso: string): string {
 export function SwimlaneMap({
   data,
   prsByCommit,
+  uncommittedFiles,
+  petSettings,
   selectedHash,
   compareHash,
   onSelectCommit,
+  onCreateBranch,
+  onCherryPick,
+  onRevertCommit,
   onCheckoutBranch,
   onPullBranch,
   onMergeBranch,
@@ -58,11 +68,31 @@ export function SwimlaneMap({
   const [focusedLane, setFocusedLane] = useState<number | null>(null);
   const [isPanning, setIsPanning] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [petEnabled, setPetEnabled] = useState<boolean>(true);
-  const [petSpecies, setPetSpecies] = useState<PetSpecies>('cat');
+  const [viewMenuOpen, setViewMenuOpen] = useState<boolean>(false);
+  const [contextMenu, setContextMenu] = useState<{
+    x: number;
+    y: number;
+    commit: CommitNode;
+  } | null>(null);
+  const [petEnabled, setPetEnabled] = useState<boolean>(petSettings.enabled);
+  const [petSpecies, setPetSpecies] = useState<PetSpecies>(petSettings.species);
   const panStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const { columns: allColumns, commits: allCommits, edges, openPrs, laneByBranch } = data;
+
+  // Sync live with VS Code Sidebar Pet Settings
+  useEffect(() => {
+    setPetEnabled(petSettings.enabled);
+    setPetSpecies(petSettings.species);
+  }, [petSettings.enabled, petSettings.species]);
+
+  // Close context menu on any outside click
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [contextMenu]);
 
   const laneHeight = compact ? 64 : LANE_HEIGHT;
   const cardHeight = compact ? 44 : CARD_HEIGHT;
@@ -105,7 +135,8 @@ export function SwimlaneMap({
   );
   const isTracing = tracePath && Boolean(selectedHash) && ancestorSet.size > 0;
 
-  const prExtraWidth = openPrs.length > 0 ? 180 : 40;
+  const hasWorkingTree = uncommittedFiles.length > 0;
+  const prExtraWidth = (openPrs.length > 0 ? 180 : 40) + (hasWorkingTree ? STEP_WIDTH : 0);
   const canvasWidth = Math.max(orderedCommits.length * STEP_WIDTH + LEFT_PAD * 2 + prExtraWidth, 720);
   const canvasHeight = Math.max(visibleColumns.length * laneHeight + TOP_PAD * 2, 220);
 
@@ -218,42 +249,6 @@ export function SwimlaneMap({
           <button type="button" className="gitex-btn" onClick={scrollToLatest}>
             Latest ➔
           </button>
-          <button
-            type="button"
-            className={`gitex-btn ${petEnabled ? 'gitex-btn-active' : ''}`}
-            onClick={() => setPetEnabled(!petEnabled)}
-            title="Toggle Git Pet companion on main branch"
-          >
-            🐾 Pet
-          </button>
-          {petEnabled && (
-            <button
-              type="button"
-              className="gitex-btn"
-              onClick={() =>
-                setPetSpecies((s) => (s === 'cat' ? 'dog' : s === 'dog' ? 'fox' : 'cat'))
-              }
-              title="Switch pet (Cat / Dog / Fox)"
-            >
-              {petSpecies === 'cat' ? '🐱' : petSpecies === 'dog' ? '🐶' : '🦊'}
-            </button>
-          )}
-          <button
-            type="button"
-            className={`gitex-btn ${namedOnly ? 'gitex-btn-active' : ''}`}
-            onClick={() => setNamedOnly(!namedOnly)}
-            title="Show only named branches (hide unnamed historical lanes)"
-          >
-            Named Only
-          </button>
-          <button
-            type="button"
-            className={`gitex-btn ${compact ? 'gitex-btn-active' : ''}`}
-            onClick={() => setCompact(!compact)}
-            title="Compact row height to fit more branches on screen"
-          >
-            Compact
-          </button>
           {focusedLane !== null && (
             <button
               type="button"
@@ -264,14 +259,65 @@ export function SwimlaneMap({
               Show All Lanes ✕
             </button>
           )}
-          <button
-            type="button"
-            className={`gitex-btn ${tracePath ? 'gitex-btn-active' : ''}`}
-            onClick={() => setTracePath(!tracePath)}
-            title="Highlight ancestor path of selected commit"
-          >
-            Path Tracer
-          </button>
+          <div className="gitex-view-menu-wrap">
+            <button
+              type="button"
+              className={`gitex-btn ${viewMenuOpen ? 'gitex-btn-active' : ''}`}
+              onClick={() => setViewMenuOpen((o) => !o)}
+              title="View options"
+            >
+              ⚙ View
+            </button>
+            {viewMenuOpen && (
+              <div className="gitex-view-popover">
+                <label className="gitex-pop-row">
+                  <input
+                    type="checkbox"
+                    checked={tracePath}
+                    onChange={(e) => setTracePath(e.target.checked)}
+                  />
+                  <span>Path Tracer</span>
+                </label>
+                <label className="gitex-pop-row">
+                  <input
+                    type="checkbox"
+                    checked={namedOnly}
+                    onChange={(e) => setNamedOnly(e.target.checked)}
+                  />
+                  <span>Named Branches Only</span>
+                </label>
+                <label className="gitex-pop-row">
+                  <input
+                    type="checkbox"
+                    checked={compact}
+                    onChange={(e) => setCompact(e.target.checked)}
+                  />
+                  <span>Compact Rows</span>
+                </label>
+                <label className="gitex-pop-row">
+                  <input
+                    type="checkbox"
+                    checked={petEnabled}
+                    onChange={(e) => setPetEnabled(e.target.checked)}
+                  />
+                  <span>🐾 Git Pet</span>
+                  {petEnabled && (
+                    <button
+                      type="button"
+                      className="gitex-btn"
+                      style={{ marginLeft: 'auto', padding: '1px 6px' }}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setPetSpecies((s) => (s === 'cat' ? 'dog' : s === 'dog' ? 'fox' : 'cat'));
+                      }}
+                    >
+                      {petSpecies === 'cat' ? '🐱' : petSpecies === 'dog' ? '🐶' : '🦊'}
+                    </button>
+                  )}
+                </label>
+              </div>
+            )}
+          </div>
           <button
             type="button"
             className="gitex-btn"
@@ -700,6 +746,10 @@ export function SwimlaneMap({
                     height: cardHeight,
                   }}
                   onClick={(e) => onSelectCommit(commit, e.shiftKey)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setContextMenu({ x: e.clientX, y: e.clientY, commit });
+                  }}
                 >
                   <div className="lane-card-top">
                     <span className="swimlane-col-dot" style={{ background: colColor }} />
@@ -757,9 +807,91 @@ export function SwimlaneMap({
                 </div>
               );
             })}
+            {/* Uncommitted Working Tree Card after latest commit */}
+            {hasWorkingTree && orderedCommits.length > 0 && (
+              <div
+                className="lane-card lane-card-working"
+                style={{
+                  left: commitCenterX(orderedCommits.length) - CARD_WIDTH / 2,
+                  top: laneCenterY(0) - cardHeight / 2,
+                  width: CARD_WIDTH,
+                  height: cardHeight,
+                }}
+                title={uncommittedFiles.map((f) => `${f.status} ${f.path}`).join('\n')}
+              >
+                <div className="lane-card-top">
+                  <span className="swimlane-col-dot" style={{ background: '#facc15' }} />
+                  <code className="lane-card-sha" style={{ color: '#fde047' }}>
+                    WORKING TREE
+                  </code>
+                  <span className="lane-card-time">{uncommittedFiles.length} files</span>
+                </div>
+                <div className="lane-card-subject">
+                  ✎ {uncommittedFiles.length} uncommitted change
+                  {uncommittedFiles.length === 1 ? '' : 's'}
+                </div>
+                {!compact && (
+                  <div className="lane-card-footer">
+                    <span className="lane-card-author">
+                      {uncommittedFiles.slice(0, 2).map((f) => f.path.split('/').pop()).join(', ')}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>
+
+      {contextMenu && (
+        <div
+          className="gitex-context-menu"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="gitex-ctx-header">{contextMenu.commit.shortHash}</div>
+          <button
+            type="button"
+            className="gitex-ctx-item"
+            onClick={() => {
+              onCreateBranch(contextMenu.commit.hash);
+              setContextMenu(null);
+            }}
+          >
+            ⎇ Create Branch from here...
+          </button>
+          <button
+            type="button"
+            className="gitex-ctx-item"
+            onClick={() => {
+              onCherryPick(contextMenu.commit.hash);
+              setContextMenu(null);
+            }}
+          >
+            🍒 Cherry-Pick commit
+          </button>
+          <button
+            type="button"
+            className="gitex-ctx-item"
+            onClick={() => {
+              onRevertCommit(contextMenu.commit.hash);
+              setContextMenu(null);
+            }}
+          >
+            ↩ Revert commit
+          </button>
+          <button
+            type="button"
+            className="gitex-ctx-item"
+            onClick={(e) => {
+              handleCopySha(e, contextMenu.commit);
+              setContextMenu(null);
+            }}
+          >
+            📋 Copy Full SHA
+          </button>
+        </div>
+      )}
 
       {toast && <div className="gitex-toast">{toast}</div>}
     </div>

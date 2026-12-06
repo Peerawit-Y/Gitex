@@ -302,6 +302,39 @@ export class GitService {
     await runGit(repoPath, ['merge', branch]);
   }
 
+  async createBranchAt(repoPath: string, branchName: string, hash: string): Promise<void> {
+    await runGit(repoPath, ['checkout', '-b', branchName, hash]);
+  }
+
+  async cherryPickCommit(repoPath: string, hash: string): Promise<void> {
+    await runGit(repoPath, ['cherry-pick', hash]);
+  }
+
+  async revertCommit(repoPath: string, hash: string): Promise<void> {
+    await runGit(repoPath, ['revert', '--no-edit', hash]);
+  }
+
+  async getUncommittedFiles(repoPath: string): Promise<CommitFileChange[]> {
+    try {
+      const out = await runGit(repoPath, ['status', '--porcelain']);
+      const files: CommitFileChange[] = [];
+      for (const line of out.split(/\r?\n/)) {
+        if (line.length < 4) continue;
+        const code = line.slice(0, 2).trim();
+        const filePath = line.slice(3).trim();
+        let status: CommitFileChange['status'] = 'M';
+        if (code.includes('?')) status = 'A';
+        else if (code.includes('A')) status = 'A';
+        else if (code.includes('D')) status = 'D';
+        else if (code.includes('R')) status = 'R';
+        files.push({ status, path: filePath });
+      }
+      return files;
+    } catch {
+      return [];
+    }
+  }
+
   async enrichBranchesAheadBehind(repoPath: string, branches: BranchRef[]): Promise<BranchRef[]> {
     const localBranches = branches.filter((b) => !b.isRemote);
     const baseBranch =

@@ -59,6 +59,9 @@ export default function App() {
         case 'commits:compareResult':
           setCompareResult(msg.payload);
           break;
+        case 'settings:pet':
+          setSnapshot((prev) => (prev ? { ...prev, petSettings: msg.payload } : prev));
+          break;
         case 'graph:error':
           setError(msg.message);
           break;
@@ -220,9 +223,14 @@ export default function App() {
           <SwimlaneMap
             data={swimlaneData}
             prsByCommit={prsByCommit}
+            uncommittedFiles={snapshot?.uncommittedFiles ?? []}
+            petSettings={snapshot?.petSettings ?? { enabled: true, species: 'cat' }}
             selectedHash={selectedHash}
             compareHash={compareHash}
             onSelectCommit={handleSelectCommit}
+            onCreateBranch={(hash) => vscode?.postMessage({ type: 'commit:createBranch', hash })}
+            onCherryPick={(hash) => vscode?.postMessage({ type: 'commit:cherryPick', hash })}
+            onRevertCommit={(hash) => vscode?.postMessage({ type: 'commit:revert', hash })}
             onCheckoutBranch={handleCheckoutBranch}
             onPullBranch={handlePullBranch}
             onMergeBranch={handleMergeBranch}

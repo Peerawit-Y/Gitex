@@ -36,6 +36,7 @@ export interface SwimlaneData {
 function inferLaneName(
   lane: number,
   laneCommits: CommitNode[],
+  allCommits: CommitNode[],
   currentBranch: string | null,
 ): string {
   // 1. Prefer local branch ref on any commit in this lane
@@ -53,10 +54,24 @@ function inferLaneName(
     }
   }
 
-  // 2. Fallback: infer from merge subject if available
+  // 2. Infer from any merge commit whose merged parent is in this lane
+  const laneHashSet = new Set(laneCommits.map((c) => c.hash));
+  for (const mc of allCommits) {
+    if (!mc.isMerge || mc.parents.length < 2) continue;
+    if (mc.parents.slice(1).some((p) => laneHashSet.has(p))) {
+      const integrate = mc.subject.match(/integrate\s+([^\s]+)\s+into/i);
+      if (integrate) return integrate[1];
+      const quoted = mc.subject.match(/Merge branch ['"]([^'"]+)['"]/i);
+      if (quoted) return quoted[1];
+      const prFrom = mc.subject.match(/from\s+[^/\s]+\/([^\s]+)/i);
+      if (prFrom) return prFrom[1];
+    }
+  }
+
+  // 3. Fallback: conventional commit scope e.g. "feat(pr-github): ..."
   for (const c of laneCommits) {
-    const m = c.subject.match(/Merge branch ['"]([^'"]+)['"]/i);
-    if (m) return m[1];
+    const scope = c.subject.match(/^[a-z]+\(([^)]+)\):/i);
+    if (scope) return scope[1];
   }
 
   if (lane === 0) return currentBranch ?? 'main';
@@ -90,7 +105,7 @@ export function buildSwimlaneData(
 
   for (let lane = 0; lane <= maxLane; lane++) {
     const laneCommits = commitsByLane.get(lane) ?? [];
-    const name = inferLaneName(lane, laneCommits, currentBranch);
+    const name = inferLaneName(lane, laneCommits, commits, currentBranch);
     const hasRealBranch =
       laneCommits.some((c) => c.refs.branches.length > 0) ||
       (lane === 0 && Boolean(currentBranch));
