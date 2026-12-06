@@ -9,9 +9,8 @@ export class InlineBlameController implements vscode.Disposable {
   constructor() {
     this.decorationType = vscode.window.createTextEditorDecorationType({
       after: {
-        margin: '0 0 0 3em',
-        color: new vscode.ThemeColor('editorCodeLens.foreground'),
-        fontStyle: 'italic',
+        margin: '0 0 0 2.5em',
+        fontStyle: 'normal',
       },
       isWholeLine: true,
     });
@@ -56,8 +55,8 @@ export class InlineBlameController implements vscode.Disposable {
     const shortSummary =
       blame.summary.length > 52 ? `${blame.summary.slice(0, 52)}…` : blame.summary;
     const contentText = blame.isUncommitted
-      ? `You · ${blame.summary}`
-      : `${blame.author}, ${relTime} · ${shortSummary}`;
+      ? ` ● You · ${blame.summary} `
+      : ` ⎇ ${blame.author} · ${relTime} · ${shortSummary} `;
 
     const hover = new vscode.MarkdownString(
       blame.isUncommitted
@@ -76,6 +75,14 @@ export class InlineBlameController implements vscode.Disposable {
         renderOptions: {
           after: {
             contentText,
+            color: blame.isUncommitted ? '#fde047' : '#7dd3fc',
+            backgroundColor: blame.isUncommitted
+              ? 'rgba(250, 204, 21, 0.14)'
+              : 'rgba(56, 189, 248, 0.14)',
+            border: blame.isUncommitted
+              ? '1px solid rgba(250, 204, 21, 0.45)'
+              : '1px solid rgba(56, 189, 248, 0.4)',
+            textDecoration: 'none; border-radius: 6px; padding: 1px 6px; font-weight: 500;',
           },
         },
       },
