@@ -22,6 +22,7 @@ export interface SwimlaneColumn {
   hasRealBranch: boolean;
   ahead?: number;
   behind?: number;
+  conflictFiles?: string[];
 }
 
 export interface SwimlaneData {
@@ -127,6 +128,7 @@ export function buildSwimlaneData(
       hasRealBranch,
       ahead: matchedLocalBranch?.ahead,
       behind: matchedLocalBranch?.behind,
+      conflictFiles: matchedLocalBranch?.conflictFiles,
     });
   }
 

@@ -8,6 +8,7 @@ export interface BranchRef {
   upstream?: string;
   ahead?: number;
   behind?: number;
+  conflictFiles?: string[];
 }
 
 export interface TagRef {

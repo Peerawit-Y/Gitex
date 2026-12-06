@@ -378,6 +378,14 @@ export function SwimlaneMap({
                         ↓{col.behind}
                       </span>
                     )}
+                    {col.conflictFiles && col.conflictFiles.length > 0 && (
+                      <span
+                        className="swimlane-conflict-badge"
+                        title={`Merge conflict detected with base branch:\n${col.conflictFiles.join('\n')}`}
+                      >
+                        ⚠ {col.conflictFiles.length} conflict{col.conflictFiles.length === 1 ? '' : 's'}
+                      </span>
+                    )}
                     {col.worktreeFolder && (
                       <span className="swimlane-wt-badge" title={`Worktree: ${col.worktreeFolder}`}>
                         🌲 {col.worktreeFolder}

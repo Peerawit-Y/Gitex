@@ -311,7 +311,7 @@ export class GitService {
 
     if (!baseBranch) return branches;
 
-    const counts = new Map<string, { ahead: number; behind: number }>();
+    const counts = new Map<string, { ahead: number; behind: number; conflictFiles?: string[] }>();
     await Promise.all(
       localBranches.slice(0, 20).map(async (b) => {
         const target = b.name === baseBranch ? b.upstream : baseBranch;
@@ -326,7 +326,14 @@ export class GitService {
           const [behindStr, aheadStr] = out.trim().split(/\s+/);
           const behind = Number(behindStr) || 0;
           const ahead = Number(aheadStr) || 0;
-          counts.set(b.name, { ahead, behind });
+
+          let conflictFiles: string[] | undefined;
+          // Dry-run merge conflict check only when branch has diverged from baseBranch
+          if (b.name !== baseBranch && ahead > 0 && behind > 0) {
+            conflictFiles = await this.checkMergeConflicts(repoPath, target, b.name);
+          }
+
+          counts.set(b.name, { ahead, behind, conflictFiles });
         } catch {
           // Ignore branches with unrelated histories or missing upstream
         }
@@ -336,7 +343,33 @@ export class GitService {
     return branches.map((b) => {
       if (b.isRemote) return b;
       const c = counts.get(b.name);
-      return c ? { ...b, ahead: c.ahead, behind: c.behind } : b;
+      return c
+        ? { ...b, ahead: c.ahead, behind: c.behind, conflictFiles: c.conflictFiles }
+        : b;
     });
+  }
+
+  private async checkMergeConflicts(
+    repoPath: string,
+    baseRef: string,
+    branchRef: string,
+  ): Promise<string[] | undefined> {
+    try {
+      await runGit(repoPath, ['merge-tree', '--write-tree', '--name-only', baseRef, branchRef]);
+      return undefined; // Clean merge, zero conflicts
+    } catch (err) {
+      const stdout = (err as { stdout?: string })?.stdout ?? '';
+      const files: string[] = [];
+      const lines = stdout.split(/\r?\n/);
+      // Line 0 is the tree OID; subsequent non-empty lines until blank line are conflicted filenames
+      for (let i = 1; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) break;
+        if (!line.startsWith('CONFLICT') && !line.startsWith('Auto-merging')) {
+          files.push(line);
+        }
+      }
+      return files.length > 0 ? files : undefined;
+    }
   }
 }
