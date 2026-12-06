@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { GitexPanel } from './webview/GitexPanel.js';
+import { GitexSidebarProvider } from './webview/GitexSidebarProvider.js';
 import { GITEX_GIT_SCHEME, GitContentProvider } from './git/gitContentProvider.js';
 import { GitService } from './git/gitService.js';
 import { InlineBlameController } from './editor/inlineBlameProvider.js';
@@ -37,6 +38,16 @@ export function activate(context: vscode.ExtensionContext) {
   branchItem.show();
 
   const updateStatusBar = async () => {
+    const enabled = vscode.workspace
+      .getConfiguration('gitex')
+      .get<boolean>('statusBar.enabled', true);
+    if (!enabled) {
+      brandItem.hide();
+      branchItem.hide();
+      return;
+    }
+    brandItem.show();
+
     const folder = vscode.workspace.workspaceFolders?.[0];
     if (!folder) {
       branchItem.hide();
@@ -71,6 +82,16 @@ export function activate(context: vscode.ExtensionContext) {
   headWatcher.onDidDelete(() => void updateStatusBar(), null, context.subscriptions);
 
   const folderSub = vscode.workspace.onDidChangeWorkspaceFolders(() => void updateStatusBar());
+  const cfgSub = vscode.workspace.onDidChangeConfiguration((e) => {
+    if (e.affectsConfiguration('gitex.statusBar.enabled')) {
+      void updateStatusBar();
+    }
+  });
+
+  const sidebarReg = vscode.window.registerWebviewViewProvider(
+    GitexSidebarProvider.viewType,
+    new GitexSidebarProvider(),
+  );
 
   const inlineBlame = new InlineBlameController();
   const codeLensReg = vscode.languages.registerCodeLensProvider(
@@ -85,6 +106,8 @@ export function activate(context: vscode.ExtensionContext) {
     branchItem,
     headWatcher,
     folderSub,
+    cfgSub,
+    sidebarReg,
     inlineBlame,
     codeLensReg,
   );

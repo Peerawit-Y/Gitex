@@ -19,6 +19,11 @@ export class InlineBlameController implements vscode.Disposable {
       this.decorationType,
       vscode.window.onDidChangeActiveTextEditor((editor) => this.scheduleUpdate(editor)),
       vscode.window.onDidChangeTextEditorSelection((e) => this.scheduleUpdate(e.textEditor)),
+      vscode.workspace.onDidChangeConfiguration((e) => {
+        if (e.affectsConfiguration('gitex.inlineBlame.enabled')) {
+          this.scheduleUpdate(vscode.window.activeTextEditor);
+        }
+      }),
     );
 
     if (vscode.window.activeTextEditor) {
@@ -39,6 +44,13 @@ export class InlineBlameController implements vscode.Disposable {
 
   private async updateEditor(editor: vscode.TextEditor) {
     if (editor.document.uri.scheme !== 'file') return;
+    const enabled = vscode.workspace
+      .getConfiguration('gitex')
+      .get<boolean>('inlineBlame.enabled', true);
+    if (!enabled) {
+      editor.setDecorations(this.decorationType, []);
+      return;
+    }
     const lineIdx = editor.selection.active.line;
     const filePath = editor.document.uri.fsPath;
 

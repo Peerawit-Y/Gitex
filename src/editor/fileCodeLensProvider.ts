@@ -4,6 +4,10 @@ import { getFileSummary } from '../git/blameService.js';
 export class FileCodeLensProvider implements vscode.CodeLensProvider {
   public async provideCodeLenses(document: vscode.TextDocument): Promise<vscode.CodeLens[]> {
     if (document.uri.scheme !== 'file') return [];
+    const enabled = vscode.workspace
+      .getConfiguration('gitex')
+      .get<boolean>('codeLens.enabled', true);
+    if (!enabled) return [];
 
     const summary = await getFileSummary(document.uri.fsPath);
     if (!summary) return [];

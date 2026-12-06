@@ -2,7 +2,7 @@
   "name": "gitex",
   "displayName": "Gitex — Visual Git & PR Flow",
   "description": "Visual Git graph and PR/MR flow overlay for VS Code (GitHub, GitLab, Bitbucket).",
-  "version": "0.0.19",
+  "version": "0.0.20",
   "license": "SEE LICENSE IN LICENSE",
   "icon": "media/icon.png",
   "publisher": "peerawit-y",
@@ -57,16 +57,42 @@
       "gitex-sidebar": [
         {
           "id": "gitex.launcherView",
-          "name": "Visual Git & PR Flow"
+          "name": "Settings & Quick Launch",
+          "type": "webview"
         }
       ]
     },
-    "viewsWelcome": [
-      {
-        "view": "gitex.launcherView",
-        "contents": "Visualize your Git branches, merges, worktrees, and PR flows in a 2D Swimlane Map.\n\n[Open Visual Git Graph](command:gitex.openGraph)"
+    "configuration": {
+      "title": "Gitex",
+      "properties": {
+        "gitex.inlineBlame.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Gitex Inline Git Blame pill on the active editor line."
+        },
+        "gitex.codeLens.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Gitex file summary CodeLens at the top of files."
+        },
+        "gitex.statusBar.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Gitex quick-launch and branch badges in the Status Bar."
+        },
+        "gitex.pet.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the Git Pet companion walking along the main branch rail."
+        },
+        "gitex.pet.species": {
+          "type": "string",
+          "enum": ["cat", "dog", "fox"],
+          "default": "cat",
+          "description": "Default Git Pet species."
+        }
       }
-    ]
+    }
   },
   "scripts": {
     "build:ext": "node esbuild.mjs",
