@@ -1587,3 +1587,13 @@ body {
 .gitex-ctx-item:hover {
   background: var(--vscode-list-hoverBackground, rgba(255, 255, 255, 0.08));
 }
+
+.gitex-pet-frame {
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.gitex-pet-jump .gitex-pet-frame {
+  animation: gitex-pet-hop 0.35s ease-in-out infinite alternate;
+}

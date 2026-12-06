@@ -6,6 +6,7 @@ export default defineConfig({
   build: {
     outDir: '../dist/webview',
     emptyOutDir: true,
+    assetsInlineLimit: 100000,
     rollupOptions: {
       output: {
         entryFileNames: 'assets/index.js',
