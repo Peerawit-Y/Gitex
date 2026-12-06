@@ -1597,3 +1597,117 @@ body {
 .gitex-pet-jump .gitex-pet-frame {
   animation: gitex-pet-hop 0.35s ease-in-out infinite alternate;
 }
+
+/* Bottom Dock: Git Pet XP + Interactive Minimap Scrubber */
+.gitex-bottom-dock {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--vscode-panel-border, #333333);
+  background: var(--vscode-sideBar-background, #252526);
+  flex-shrink: 0;
+}
+
+.gitex-pet-xp-card {
+  width: 220px;
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--vscode-panel-border, #3c3c3c);
+  background: var(--vscode-editor-background, #1e1e1e);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gitex-pet-xp-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.gitex-pet-xp-lvl {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.2);
+  color: #7dd3fc;
+  font-size: 10px;
+}
+
+.gitex-pet-xp-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gitex-xp-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.gitex-xp-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #38bdf8, #a78bfa, #34d399);
+  transition: width 0.3s ease;
+}
+
+.gitex-pet-xp-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  opacity: 0.65;
+}
+
+.gitex-minimap-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gitex-minimap-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10.5px;
+  font-weight: 600;
+  opacity: 0.7;
+}
+
+.gitex-minimap-hint {
+  font-weight: 400;
+  opacity: 0.8;
+}
+
+.gitex-minimap-track {
+  position: relative;
+  height: 44px;
+  border-radius: 6px;
+  border: 1px solid var(--vscode-panel-border, #3c3c3c);
+  background: var(--vscode-editor-background, #1e1e1e);
+  cursor: ew-resize;
+  overflow: hidden;
+  user-select: none;
+}
+
+.gitex-minimap-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gitex-minimap-viewport {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.65);
+  border-radius: 4px;
+  pointer-events: none;
+}

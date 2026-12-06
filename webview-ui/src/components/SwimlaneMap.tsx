@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CommitFileChange, CommitNode, PullRequestNode } from '../../../shared/protocol';
 import { computeAncestorSet, type SwimlaneData } from '../utils/swimlaneBuilder';
 import { GitPet, type PetSpecies } from './GitPet';
+import { BottomDock } from './BottomDock';
 
 const SIDEBAR_WIDTH = 190;
 const LANE_HEIGHT = 104;
@@ -76,6 +77,8 @@ export function SwimlaneMap({
   } | null>(null);
   const [petEnabled, setPetEnabled] = useState<boolean>(petSettings.enabled);
   const [petSpecies, setPetSpecies] = useState<PetSpecies>(petSettings.species);
+  const [scrollFrac, setScrollFrac] = useState<number>(1);
+  const [viewportFrac, setViewportFrac] = useState<number>(0.3);
   const panStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const { columns: allColumns, commits: allCommits, edges, openPrs, laneByBranch } = data;
@@ -214,6 +217,22 @@ export function SwimlaneMap({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [orderedCommits, selectedHash, indexByHash, onSelectCommit]);
 
+  const updateScrollMetrics = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(1, el.scrollWidth - el.clientWidth);
+    setScrollFrac(Math.min(1, Math.max(0, el.scrollLeft / maxScroll)));
+    setViewportFrac(Math.min(1, el.clientWidth / Math.max(1, el.scrollWidth)));
+  };
+
+  const handleScrubTo = (fraction: number) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    el.scrollLeft = fraction * maxScroll;
+    updateScrollMetrics();
+  };
+
   const scrollToLatest = () => {
     const el = scrollRef.current;
     if (el) {
@@ -226,6 +245,7 @@ export function SwimlaneMap({
     const el = scrollRef.current;
     if (el && orderedCommits.length > 0) {
       el.scrollLeft = el.scrollWidth;
+      updateScrollMetrics();
     }
   }, [orderedCommits.length]);
 
@@ -359,6 +379,7 @@ export function SwimlaneMap({
       <div
         className={`hswim-scroll ${isPanning ? 'hswim-panning' : ''}`}
         ref={scrollRef}
+        onScroll={updateScrollMetrics}
         onWheel={handleWheelZoom}
         onMouseDown={handlePanStart}
         onMouseMove={handlePanMove}
@@ -842,6 +863,17 @@ export function SwimlaneMap({
           </div>
         </div>
       </div>
+
+      <BottomDock
+        commits={orderedCommits}
+        columns={allColumns}
+        selectedHash={selectedHash}
+        petEnabled={petEnabled}
+        petSpecies={petSpecies}
+        scrollFraction={scrollFrac}
+        viewportFraction={viewportFrac}
+        onScrubTo={handleScrubTo}
+      />
 
       {contextMenu && (
         <div
