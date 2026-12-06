@@ -2,6 +2,8 @@ import * as vscode from 'vscode';
 import { GitexPanel } from './webview/GitexPanel.js';
 import { GITEX_GIT_SCHEME, GitContentProvider } from './git/gitContentProvider.js';
 import { GitService } from './git/gitService.js';
+import { InlineBlameController } from './editor/inlineBlameProvider.js';
+import { FileCodeLensProvider } from './editor/fileCodeLensProvider.js';
 
 export function activate(context: vscode.ExtensionContext) {
   const gitService = new GitService();
@@ -70,6 +72,12 @@ export function activate(context: vscode.ExtensionContext) {
 
   const folderSub = vscode.workspace.onDidChangeWorkspaceFolders(() => void updateStatusBar());
 
+  const inlineBlame = new InlineBlameController();
+  const codeLensReg = vscode.languages.registerCodeLensProvider(
+    { scheme: 'file' },
+    new FileCodeLensProvider(),
+  );
+
   context.subscriptions.push(
     contentProvider,
     openGraphCmd,
@@ -77,6 +85,8 @@ export function activate(context: vscode.ExtensionContext) {
     branchItem,
     headWatcher,
     folderSub,
+    inlineBlame,
+    codeLensReg,
   );
 }
 
