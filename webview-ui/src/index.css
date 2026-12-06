@@ -1600,6 +1600,7 @@ body {
 
 /* Bottom Dock: Git Pet XP + Interactive Minimap Scrubber */
 .gitex-bottom-dock {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 14px;

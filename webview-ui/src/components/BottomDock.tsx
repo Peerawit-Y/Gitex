@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CommitNode } from '../../../shared/protocol';
 import type { SwimlaneColumn } from '../utils/swimlaneBuilder';
-import type { PetSpecies } from './GitPet';
+import { GitPet, type PetSpecies } from './GitPet';
 
 interface BottomDockProps {
   commits: CommitNode[];
@@ -41,12 +41,25 @@ export function BottomDock({
   viewportFraction,
   onScrubTo,
 }: BottomDockProps) {
+  const dockRef = useRef<HTMLElement | null>(null);
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [dockWidth, setDockWidth] = useState(640);
+
+  useEffect(() => {
+    const el = dockRef.current;
+    if (!el) return;
+    const measure = () => setDockWidth(el.clientWidth || 640);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const mergeCount = commits.filter((c) => c.isMerge).length;
   const { level, progress, title } = computePetLevel(commits.length, mergeCount);
   const petEmoji = petSpecies === 'cat' ? '🐱' : petSpecies === 'dog' ? '🐶' : '🦊';
+  const latestCommit = commits[commits.length - 1];
 
   const scrubFromClientX = (clientX: number) => {
     const el = trackRef.current;
@@ -61,7 +74,17 @@ export function BottomDock({
   const vpLeftPct = Math.min(100 - vpWidthPct, Math.max(0, scrollFraction * (100 - vpWidthPct)));
 
   return (
-    <footer className="gitex-bottom-dock">
+    <footer className="gitex-bottom-dock" ref={dockRef}>
+      {petEnabled && (
+        <GitPet
+          species={petSpecies}
+          trackY={22}
+          maxX={dockWidth}
+          latestCommitHash={latestCommit?.hash ?? null}
+          latestIsMerge={Boolean(latestCommit?.isMerge)}
+        />
+      )}
+
       {petEnabled && (
         <div className="gitex-pet-xp-card">
           <div className="gitex-pet-xp-top">

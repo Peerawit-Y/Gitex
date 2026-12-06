@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CommitFileChange, CommitNode, PullRequestNode } from '../../../shared/protocol';
 import { computeAncestorSet, type SwimlaneData } from '../utils/swimlaneBuilder';
-import { GitPet, type PetSpecies } from './GitPet';
+import type { PetSpecies } from './GitPet';
 import { BottomDock } from './BottomDock';
 
 const SIDEBAR_WIDTH = 190;
@@ -732,17 +732,6 @@ export function SwimlaneMap({
                 );
               })}
             </svg>
-
-            {/* Git Pet walking along the main branch rail */}
-            {petEnabled && orderedCommits.length > 0 && (
-              <GitPet
-                species={petSpecies}
-                trackY={laneCenterY(0)}
-                maxX={canvasWidth}
-                latestCommitHash={orderedCommits[orderedCommits.length - 1]?.hash ?? null}
-                latestIsMerge={Boolean(orderedCommits[orderedCommits.length - 1]?.isMerge)}
-              />
-            )}
 
             {/* Horizontal Commit Cards */}
             {orderedCommits.map((commit, idx) => {
