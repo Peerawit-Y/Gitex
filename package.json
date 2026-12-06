@@ -2,7 +2,7 @@
   "name": "gitex",
   "displayName": "Gitex — Visual Git & PR Flow",
   "description": "Visual Git graph and PR/MR flow overlay for VS Code (GitHub, GitLab, Bitbucket).",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "license": "SEE LICENSE IN LICENSE",
   "icon": "media/icon.png",
   "publisher": "peerawit-y",
@@ -102,6 +102,7 @@
     "typecheck": "tsc --noEmit && pnpm --dir webview-ui typecheck",
     "test": "node --experimental-strip-types --test src/test/*.test.ts",
     "package": "pnpm run build && pnpm dlx @vscode/vsce package --no-dependencies",
+    "package:vscode": "node scripts/package-vscode.mjs",
     "install:all": "pnpm install && pnpm --dir webview-ui install"
   },
   "devDependencies": {
