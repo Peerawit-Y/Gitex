@@ -48,14 +48,18 @@ export function activate(context: vscode.ExtensionContext) {
     }
     brandItem.show();
 
-    const folder = vscode.workspace.workspaceFolders?.[0];
-    if (!folder) {
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    if (folders.length === 0) {
       branchItem.hide();
       return;
     }
 
     try {
-      const repoPath = await gitService.getRepoRoot(folder.uri.fsPath);
+      const repoPath = await gitService.findFirstRepoRoot(folders.map((f) => f.uri.fsPath));
+      if (!repoPath) {
+        branchItem.hide();
+        return;
+      }
       const [branch, worktrees] = await Promise.all([
         gitService.getCurrentBranch(repoPath),
         gitService.getWorktrees(repoPath),

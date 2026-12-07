@@ -40,6 +40,18 @@ export class GitService {
     return out.trim();
   }
 
+  async findFirstRepoRoot(candidates: string[]): Promise<string | null> {
+    for (const dir of candidates) {
+      if (!dir) continue;
+      try {
+        return await this.getRepoRoot(dir);
+      } catch {
+        // Try next candidate folder
+      }
+    }
+    return null;
+  }
+
   async getCurrentBranch(repoPath: string): Promise<string | null> {
     try {
       const out = await runGit(repoPath, ['symbolic-ref', '--short', 'HEAD']);

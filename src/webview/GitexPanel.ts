@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import * as crypto from 'node:crypto';
+import * as path from 'node:path';
 import type {
   GitPlatform,
   HostToWebviewMessage,
@@ -188,8 +189,8 @@ export class GitexPanel {
   }
 
   private async loadGraph(skip: number, interactiveAuth: boolean) {
-    const folder = vscode.workspace.workspaceFolders?.[0];
-    if (!folder) {
+    const folders = vscode.workspace.workspaceFolders ?? [];
+    if (folders.length === 0) {
       this.postMessage({
         type: 'graph:error',
         message: 'No workspace folder is open. Open a Git repository to view its graph.',
@@ -200,7 +201,23 @@ export class GitexPanel {
     this.postMessage({ type: 'graph:loading', loading: true });
 
     try {
-      const repoPath = await this.gitService.getRepoRoot(folder.uri.fsPath);
+      const activeFile = vscode.window.activeTextEditor?.document.uri;
+      const candidates: string[] = [];
+      if (activeFile?.scheme === 'file') {
+        candidates.push(path.dirname(activeFile.fsPath));
+      }
+      for (const f of folders) {
+        candidates.push(f.uri.fsPath);
+      }
+
+      const repoPath = await this.gitService.findFirstRepoRoot(candidates);
+      if (!repoPath) {
+        this.postMessage({
+          type: 'graph:error',
+          message: 'No Git repository found in the open workspace folders.',
+        });
+        return;
+      }
       this.currentRepoPath = repoPath;
       this.ensureGitWatcher(repoPath);
 
