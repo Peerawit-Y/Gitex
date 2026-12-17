@@ -347,7 +347,11 @@ export class GitService {
     }
   }
 
-  async enrichBranchesAheadBehind(repoPath: string, branches: BranchRef[]): Promise<BranchRef[]> {
+  async enrichBranchesAheadBehind(
+    repoPath: string,
+    branches: BranchRef[],
+    checkConflicts = true,
+  ): Promise<BranchRef[]> {
     const localBranches = branches.filter((b) => !b.isRemote);
     const baseBranch =
       localBranches.find((b) => b.name === 'main')?.name ??
@@ -374,7 +378,7 @@ export class GitService {
 
           let conflictFiles: string[] | undefined;
           // Dry-run merge conflict check only when branch has diverged from baseBranch
-          if (b.name !== baseBranch && ahead > 0 && behind > 0) {
+          if (checkConflicts && b.name !== baseBranch && ahead > 0 && behind > 0) {
             conflictFiles = await this.checkMergeConflicts(repoPath, target, b.name);
           }
 

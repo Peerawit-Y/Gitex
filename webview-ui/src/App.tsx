@@ -3,6 +3,7 @@ import type {
   CommitDetails,
   CommitNode,
   CompareResult,
+  GitexUiSettings,
   GraphSnapshot,
   HostToWebviewMessage,
   PullRequestNode,
@@ -20,6 +21,17 @@ declare global {
     };
   }
 }
+
+const DEFAULT_UI_SETTINGS: GitexUiSettings = {
+  petEnabled: true,
+  petSpecies: 'cat',
+  showXpCard: true,
+  defaultZoom: 100,
+  compact: false,
+  namedBranchesOnly: false,
+  pathTracer: true,
+  showMinimap: true,
+};
 
 const vscode = window.acquireVsCodeApi?.();
 
@@ -59,8 +71,8 @@ export default function App() {
         case 'commits:compareResult':
           setCompareResult(msg.payload);
           break;
-        case 'settings:pet':
-          setSnapshot((prev) => (prev ? { ...prev, petSettings: msg.payload } : prev));
+        case 'settings:ui':
+          setSnapshot((prev) => (prev ? { ...prev, uiSettings: msg.payload } : prev));
           break;
         case 'graph:error':
           setError(msg.message);
@@ -224,7 +236,7 @@ export default function App() {
             data={swimlaneData}
             prsByCommit={prsByCommit}
             uncommittedFiles={snapshot?.uncommittedFiles ?? []}
-            petSettings={snapshot?.petSettings ?? { enabled: true, species: 'cat' }}
+            uiSettings={snapshot?.uiSettings ?? DEFAULT_UI_SETTINGS}
             selectedHash={selectedHash}
             compareHash={compareHash}
             onSelectCommit={handleSelectCommit}

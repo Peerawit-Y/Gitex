@@ -20,7 +20,7 @@ export class InlineBlameController implements vscode.Disposable {
       vscode.window.onDidChangeActiveTextEditor((editor) => this.scheduleUpdate(editor)),
       vscode.window.onDidChangeTextEditorSelection((e) => this.scheduleUpdate(e.textEditor)),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration('gitex.inlineBlame.enabled')) {
+        if (e.affectsConfiguration('gitex.inlineBlame')) {
           this.scheduleUpdate(vscode.window.activeTextEditor);
         }
       }),
@@ -80,22 +80,33 @@ export class InlineBlameController implements vscode.Disposable {
     const lineEnd = editor.document.lineAt(lineIdx).range.end;
     const range = new vscode.Range(lineEnd, lineEnd);
 
+    const style = vscode.workspace
+      .getConfiguration('gitex')
+      .get<'pill' | 'subtle'>('inlineBlame.style', 'pill');
+
     editor.setDecorations(this.decorationType, [
       {
         range,
         hoverMessage: hover,
         renderOptions: {
-          after: {
-            contentText,
-            color: blame.isUncommitted ? '#fde047' : '#7dd3fc',
-            backgroundColor: blame.isUncommitted
-              ? 'rgba(250, 204, 21, 0.14)'
-              : 'rgba(56, 189, 248, 0.14)',
-            border: blame.isUncommitted
-              ? '1px solid rgba(250, 204, 21, 0.45)'
-              : '1px solid rgba(56, 189, 248, 0.4)',
-            textDecoration: 'none; border-radius: 6px; padding: 1px 6px; font-weight: 500;',
-          },
+          after:
+            style === 'subtle'
+              ? {
+                  contentText,
+                  color: new vscode.ThemeColor('editorCodeLens.foreground'),
+                  fontStyle: 'italic',
+                }
+              : {
+                  contentText,
+                  color: blame.isUncommitted ? '#fde047' : '#7dd3fc',
+                  backgroundColor: blame.isUncommitted
+                    ? 'rgba(250, 204, 21, 0.14)'
+                    : 'rgba(56, 189, 248, 0.14)',
+                  border: blame.isUncommitted
+                    ? '1px solid rgba(250, 204, 21, 0.45)'
+                    : '1px solid rgba(56, 189, 248, 0.4)',
+                  textDecoration: 'none; border-radius: 6px; padding: 1px 6px; font-weight: 500;',
+                },
         },
       },
     ]);

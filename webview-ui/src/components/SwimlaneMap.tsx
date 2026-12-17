@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { CommitFileChange, CommitNode, PullRequestNode } from '../../../shared/protocol';
+import type {
+  CommitFileChange,
+  CommitNode,
+  GitexUiSettings,
+  PullRequestNode,
+} from '../../../shared/protocol';
 import { computeAncestorSet, type SwimlaneData } from '../utils/swimlaneBuilder';
 import type { PetSpecies } from './GitPet';
 import { BottomDock } from './BottomDock';
@@ -16,7 +21,7 @@ interface SwimlaneMapProps {
   data: SwimlaneData;
   prsByCommit: Map<string, PullRequestNode[]>;
   uncommittedFiles: CommitFileChange[];
-  petSettings: { enabled: boolean; species: PetSpecies };
+  uiSettings: GitexUiSettings;
   selectedHash: string | null;
   compareHash: string | null;
   onSelectCommit: (commit: CommitNode, shiftKey: boolean) => void;
@@ -48,7 +53,7 @@ export function SwimlaneMap({
   data,
   prsByCommit,
   uncommittedFiles,
-  petSettings,
+  uiSettings,
   selectedHash,
   compareHash,
   onSelectCommit,
@@ -62,10 +67,10 @@ export function SwimlaneMap({
   hasMore,
   onLoadMore,
 }: SwimlaneMapProps) {
-  const [zoom, setZoom] = useState<number>(1);
-  const [tracePath, setTracePath] = useState<boolean>(true);
-  const [compact, setCompact] = useState<boolean>(false);
-  const [namedOnly, setNamedOnly] = useState<boolean>(false);
+  const [zoom, setZoom] = useState<number>(uiSettings.defaultZoom / 100);
+  const [tracePath, setTracePath] = useState<boolean>(uiSettings.pathTracer);
+  const [compact, setCompact] = useState<boolean>(uiSettings.compact);
+  const [namedOnly, setNamedOnly] = useState<boolean>(uiSettings.namedBranchesOnly);
   const [focusedLane, setFocusedLane] = useState<number | null>(null);
   const [isPanning, setIsPanning] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -75,19 +80,23 @@ export function SwimlaneMap({
     y: number;
     commit: CommitNode;
   } | null>(null);
-  const [petEnabled, setPetEnabled] = useState<boolean>(petSettings.enabled);
-  const [petSpecies, setPetSpecies] = useState<PetSpecies>(petSettings.species);
+  const [petEnabled, setPetEnabled] = useState<boolean>(uiSettings.petEnabled);
+  const [petSpecies, setPetSpecies] = useState<PetSpecies>(uiSettings.petSpecies);
   const [scrollFrac, setScrollFrac] = useState<number>(1);
   const [viewportFrac, setViewportFrac] = useState<number>(0.3);
   const panStart = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const { columns: allColumns, commits: allCommits, edges, openPrs, laneByBranch } = data;
 
-  // Sync live with VS Code Sidebar Pet Settings
+  // Sync live with VS Code Sidebar Settings
   useEffect(() => {
-    setPetEnabled(petSettings.enabled);
-    setPetSpecies(petSettings.species);
-  }, [petSettings.enabled, petSettings.species]);
+    setPetEnabled(uiSettings.petEnabled);
+    setPetSpecies(uiSettings.petSpecies);
+    setCompact(uiSettings.compact);
+    setNamedOnly(uiSettings.namedBranchesOnly);
+    setTracePath(uiSettings.pathTracer);
+    setZoom(uiSettings.defaultZoom / 100);
+  }, [uiSettings]);
 
   // Close context menu on any outside click
   useEffect(() => {
@@ -853,16 +862,20 @@ export function SwimlaneMap({
         </div>
       </div>
 
-      <BottomDock
-        commits={orderedCommits}
-        columns={allColumns}
-        selectedHash={selectedHash}
-        petEnabled={petEnabled}
-        petSpecies={petSpecies}
-        scrollFraction={scrollFrac}
-        viewportFraction={viewportFrac}
-        onScrubTo={handleScrubTo}
-      />
+      {(uiSettings.showMinimap || petEnabled) && (
+        <BottomDock
+          commits={orderedCommits}
+          columns={allColumns}
+          selectedHash={selectedHash}
+          petEnabled={petEnabled}
+          petSpecies={petSpecies}
+          showXpCard={uiSettings.showXpCard}
+          showMinimap={uiSettings.showMinimap}
+          scrollFraction={scrollFrac}
+          viewportFraction={viewportFrac}
+          onScrubTo={handleScrubTo}
+        />
+      )}
 
       {contextMenu && (
         <div

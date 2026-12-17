@@ -2,6 +2,7 @@ import * as vscode from 'vscode';
 import * as crypto from 'node:crypto';
 import * as path from 'node:path';
 import type {
+  GitexUiSettings,
   GitPlatform,
   HostToWebviewMessage,
   WebviewToHostMessage,
@@ -73,8 +74,8 @@ export class GitexPanel {
     );
     vscode.workspace.onDidChangeConfiguration(
       (e) => {
-        if (e.affectsConfiguration('gitex.pet')) {
-          this.postMessage({ type: 'settings:pet', payload: this.readPetSettings() });
+        if (e.affectsConfiguration('gitex.pet') || e.affectsConfiguration('gitex.graph')) {
+          this.postMessage({ type: 'settings:ui', payload: this.readUiSettings() });
         }
       },
       null,
@@ -82,11 +83,17 @@ export class GitexPanel {
     );
   }
 
-  private readPetSettings(): { enabled: boolean; species: 'cat' | 'dog' | 'fox' } {
+  private readUiSettings(): GitexUiSettings {
     const cfg = vscode.workspace.getConfiguration('gitex');
     return {
-      enabled: cfg.get<boolean>('pet.enabled', true),
-      species: cfg.get<'cat' | 'dog' | 'fox'>('pet.species', 'cat'),
+      petEnabled: cfg.get<boolean>('pet.enabled', true),
+      petSpecies: cfg.get<'cat' | 'dog' | 'fox'>('pet.species', 'cat'),
+      showXpCard: cfg.get<boolean>('pet.showXpCard', true),
+      defaultZoom: cfg.get<number>('graph.defaultZoom', 100),
+      compact: cfg.get<boolean>('graph.compact', false),
+      namedBranchesOnly: cfg.get<boolean>('graph.namedBranchesOnly', false),
+      pathTracer: cfg.get<boolean>('graph.pathTracer', true),
+      showMinimap: cfg.get<boolean>('graph.showMinimap', true),
     };
   }
 
@@ -221,6 +228,10 @@ export class GitexPanel {
       this.currentRepoPath = repoPath;
       this.ensureGitWatcher(repoPath);
 
+      const cfg = vscode.workspace.getConfiguration('gitex');
+      const maxCommits = cfg.get<number>('graph.maxCommits', 200);
+      const conflictRadar = cfg.get<boolean>('graph.conflictRadar', true);
+
       const [currentBranch, remoteUrl, worktrees, uncommittedFiles, branches, tags, logResult] =
         await Promise.all([
           this.gitService.getCurrentBranch(repoPath),
@@ -229,16 +240,20 @@ export class GitexPanel {
           this.gitService.getUncommittedFiles(repoPath),
           this.gitService.getBranches(repoPath),
           this.gitService.getTags(repoPath),
-          this.gitService.getCommits(repoPath, 200, skip),
+          this.gitService.getCommits(repoPath, maxCommits, skip),
         ]);
 
-      const enrichedBranches = await this.gitService.enrichBranchesAheadBehind(repoPath, branches);
+      const enrichedBranches = await this.gitService.enrichBranchesAheadBehind(
+        repoPath,
+        branches,
+        conflictRadar,
+      );
       const withRefs = this.gitService.attachRefs(logResult.commits, enrichedBranches, tags);
       const { commits, edges } = computeGraphLayout(withRefs);
 
       const remoteInfo = remoteUrl ? parseRemoteUrl(remoteUrl) : null;
       const platform: GitPlatform | null = remoteInfo?.platform ?? null;
-      const petSettings = this.readPetSettings();
+      const uiSettings = this.readUiSettings();
 
       // 1. Send local Git graph immediately so UI renders in milliseconds
       this.postMessage({
@@ -252,7 +267,7 @@ export class GitexPanel {
           authRequired: false,
           worktrees,
           uncommittedFiles,
-          petSettings,
+          uiSettings,
           commits,
           edges,
           pullRequests: [],
@@ -280,7 +295,7 @@ export class GitexPanel {
                   authRequired: prResult.authRequired,
                   worktrees,
                   uncommittedFiles,
-                  petSettings: this.readPetSettings(),
+                  uiSettings: this.readUiSettings(),
                   commits,
                   edges,
                   pullRequests,
@@ -368,6 +383,10 @@ export class GitexPanel {
     const pattern = new vscode.RelativePattern(repoPath, '.git/{HEAD,refs/**}');
     this.gitWatcher = vscode.workspace.createFileSystemWatcher(pattern);
     const scheduleRefresh = () => {
+      const autoRefresh = vscode.workspace
+        .getConfiguration('gitex')
+        .get<boolean>('graph.autoRefresh', true);
+      if (!autoRefresh) return;
       if (this.refreshTimer) clearTimeout(this.refreshTimer);
       this.refreshTimer = setTimeout(() => {
         void this.loadGraph(0, false);

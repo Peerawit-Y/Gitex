@@ -9,6 +9,8 @@ interface BottomDockProps {
   selectedHash: string | null;
   petEnabled: boolean;
   petSpecies: PetSpecies;
+  showXpCard: boolean;
+  showMinimap: boolean;
   scrollFraction: number;
   viewportFraction: number;
   onScrubTo: (fraction: number) => void;
@@ -37,6 +39,8 @@ export function BottomDock({
   selectedHash,
   petEnabled,
   petSpecies,
+  showXpCard,
+  showMinimap,
   scrollFraction,
   viewportFraction,
   onScrubTo,
@@ -85,7 +89,7 @@ export function BottomDock({
         />
       )}
 
-      {petEnabled && (
+      {petEnabled && showXpCard && (
         <div className="gitex-pet-xp-card">
           <div className="gitex-pet-xp-top">
             <span className="gitex-pet-xp-emoji">{petEmoji}</span>
@@ -102,7 +106,8 @@ export function BottomDock({
         </div>
       )}
 
-      <div className="gitex-minimap-wrap">
+      {showMinimap && (
+        <div className="gitex-minimap-wrap">
         <div className="gitex-minimap-label">
           <span>Timeline Minimap</span>
           <span className="gitex-minimap-hint">Click or drag to jump</span>
@@ -148,6 +153,7 @@ export function BottomDock({
           />
         </div>
       </div>
+      )}
     </footer>
   );
 }

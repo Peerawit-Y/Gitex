@@ -9,3 +9,5 @@ esbuild.mjs
 pnpm-lock.yaml
 pnpm-workspace.yaml
 *.vsix
+promo-video/**
+scripts/**

@@ -96,6 +96,17 @@ export interface PullRequestNode {
   updatedAt: string;
 }
 
+export interface GitexUiSettings {
+  petEnabled: boolean;
+  petSpecies: 'cat' | 'dog' | 'fox';
+  showXpCard: boolean;
+  defaultZoom: number;
+  compact: boolean;
+  namedBranchesOnly: boolean;
+  pathTracer: boolean;
+  showMinimap: boolean;
+}
+
 export interface GraphSnapshot {
   repoName: string;
   repoPath: string;
@@ -104,10 +115,7 @@ export interface GraphSnapshot {
   authRequired: boolean;
   worktrees: WorktreeInfo[];
   uncommittedFiles: CommitFileChange[];
-  petSettings: {
-    enabled: boolean;
-    species: 'cat' | 'dog' | 'fox';
-  };
+  uiSettings: GitexUiSettings;
   commits: CommitNode[];
   edges: GraphEdge[];
   pullRequests: PullRequestNode[];
@@ -134,6 +142,6 @@ export type HostToWebviewMessage =
   | { type: 'graph:data'; payload: GraphSnapshot; append?: boolean }
   | { type: 'commit:details'; payload: CommitDetails }
   | { type: 'commits:compareResult'; payload: CompareResult }
-  | { type: 'settings:pet'; payload: { enabled: boolean; species: 'cat' | 'dog' | 'fox' } }
+  | { type: 'settings:ui'; payload: GitexUiSettings }
   | { type: 'graph:error'; message: string }
   | { type: 'graph:loading'; loading: boolean };

@@ -2,7 +2,7 @@
   "name": "gitex",
   "displayName": "Gitex — Visual Git & PR Flow",
   "description": "Visual Git graph and PR/MR flow overlay for VS Code (GitHub, GitLab, Bitbucket).",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "license": "SEE LICENSE IN LICENSE",
   "icon": "media/icon.png",
   "publisher": "peerawit-y",
@@ -68,7 +68,13 @@
         "gitex.inlineBlame.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Show Gitex Inline Git Blame pill on the active editor line."
+          "description": "Show Gitex Inline Git Blame on the active editor line."
+        },
+        "gitex.inlineBlame.style": {
+          "type": "string",
+          "enum": ["pill", "subtle"],
+          "default": "pill",
+          "description": "Inline Git Blame visual style (high-contrast pill or subtle italic text)."
         },
         "gitex.codeLens.enabled": {
           "type": "boolean",
@@ -80,16 +86,63 @@
           "default": true,
           "description": "Show Gitex quick-launch and branch badges in the Status Bar."
         },
+        "gitex.graph.maxCommits": {
+          "type": "number",
+          "enum": [100, 200, 500],
+          "default": 200,
+          "description": "Initial number of commits loaded in the 2D Swimlane Map."
+        },
+        "gitex.graph.defaultZoom": {
+          "type": "number",
+          "enum": [75, 100, 115],
+          "default": 100,
+          "description": "Default zoom percentage for the 2D Swimlane Map."
+        },
+        "gitex.graph.compact": {
+          "type": "boolean",
+          "default": false,
+          "description": "Use compact row height by default in the 2D Swimlane Map."
+        },
+        "gitex.graph.namedBranchesOnly": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show only named branches by default."
+        },
+        "gitex.graph.pathTracer": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable Path Tracer highlighting by default."
+        },
+        "gitex.graph.showMinimap": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the interactive Timeline Minimap Scrubber at the bottom."
+        },
+        "gitex.graph.conflictRadar": {
+          "type": "boolean",
+          "default": true,
+          "description": "Run zero-server git merge-tree dry-run to detect branch merge conflicts."
+        },
+        "gitex.graph.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically refresh the graph when .git/HEAD or refs change."
+        },
         "gitex.pet.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Show the Git Pet companion walking along the main branch rail."
+          "description": "Show the Git Pet companion walking along the Timeline Minimap dock."
         },
         "gitex.pet.species": {
           "type": "string",
           "enum": ["cat", "dog", "fox"],
           "default": "cat",
           "description": "Default Git Pet species."
+        },
+        "gitex.pet.showXpCard": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the Git Pet Level & XP card in the bottom dock."
         }
       }
     }
